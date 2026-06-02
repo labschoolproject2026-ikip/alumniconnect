@@ -61,7 +61,7 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
                     <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;cursor:pointer">
                         <input type="checkbox" name="remember" style="width:14px;height:14px;accent-color:#0F2744">
-                        Ingat saya
+                        Ingat saya yanto
                     </label>
 
                     <a href="/forgot-password"
