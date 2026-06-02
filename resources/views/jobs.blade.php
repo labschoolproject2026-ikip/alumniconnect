@@ -1,0 +1,172 @@
+@extends('layouts.app')
+@section('page-title','Info Lowongan')
+@section('content')
+@php
+    $user      = auth()->user();
+    $isTeacher = $user->role === 'teacher';
+    $isAdmin   = $user->role === 'admin';
+    $isStudent = $user->role === 'student';
+    $isAlumni  = $isStudent && $user->student_status === 'graduated';
+    $canManage = $isTeacher || $isAdmin;
+    // Cek semua minat user sekaligus untuk efisiensi
+    $userMinatIds = $isStudent
+        ? \App\Models\JobApplication::where('user_id',$user->id)->pluck('job_id')->toArray()
+        : [];
+    $createUrl = $isAdmin ? '/admin/jobs/create' : '/jobs/create';
+@endphp
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px">
+    <div>
+        <div style="font-size:18px;font-weight:800;color:#0F172A">Info Lowongan Kerja</div>
+        <div style="font-size:12px;color:#94A3B8;margin-top:2px">{{ $jobs->total() }} lowongan tersedia · Hubungi perusahaan langsung untuk melamar</div>
+    </div>
+    <div style="display:flex;gap:8px">
+        @if($isAlumni)
+            <a href="#share" onclick="document.getElementById('shareForm').style.display='block';this.style.display='none'" class="btn-outline" style="font-size:12px;padding:8px 14px">
+                <i class="fa-solid fa-share-nodes"></i> Bagikan Lowongan
+            </a>
+        @endif
+        @if($canManage)
+            <a href="{{ $createUrl }}" class="btn-primary" style="font-size:12px;padding:8px 14px">
+                <i class="fa-solid fa-plus"></i> Tambah Lowongan
+            </a>
+        @endif
+    </div>
+</div>
+
+{{-- Form bagikan lowongan (alumni) --}}
+@if($isAlumni)
+<div id="shareForm" style="display:none;margin-bottom:20px">
+    <div class="card" style="border-left:4px solid #0F2744">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+            <div style="font-size:14px;font-weight:800">Bagikan Info Lowongan</div>
+            <button type="button" onclick="document.getElementById('shareForm').style.display='none';document.querySelector('[onclick*=shareForm]').style.display='flex'"
+                style="background:none;border:none;font-size:18px;color:#94A3B8;cursor:pointer">×</button>
+        </div>
+        <form method="POST" action="/alumni/jobs" enctype="multipart/form-data">
+            @csrf
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+                <div class="fr"><label class="lbl">Posisi *</label><input class="inp" name="title" required placeholder="Contoh: Graphic Designer"></div>
+                <div class="fr"><label class="lbl">Perusahaan *</label><input class="inp" name="company" required></div>
+                <div class="fr"><label class="lbl">Lokasi</label><input class="inp" name="location" placeholder="Kota / Remote"></div>
+                <div class="fr"><label class="lbl">Tipe</label><select class="inp" name="type"><option value="">—</option>@foreach(['Magang','Full-time','Part-time','Freelance'] as $t)<option>{{ $t }}</option>@endforeach</select></div>
+                <div class="fr"><label class="lbl">Estimasi Gaji</label><input class="inp" name="salary" placeholder="Contoh: 3-5 juta / Negosiasi"></div>
+                <div class="fr"><label class="lbl">Kontak / Email Perusahaan</label><input class="inp" name="contact" placeholder="hrd@perusahaan.com / 08xxx"></div>
+                <div class="fr"><label class="lbl">Jurusan</label><select class="inp" name="jurusan_id"><option value="">Semua</option>@foreach(\App\Models\Jurusan::all() as $j)<option value="{{ $j->id }}">{{ $j->name }}</option>@endforeach</select></div>
+            </div>
+            <div class="fr"><label class="lbl">Deskripsi & Cara Melamar *</label><textarea class="inp" name="description" rows="3" required style="resize:vertical" placeholder="Tulis kualifikasi, cara melamar, link pendaftaran..."></textarea></div>
+            <button type="submit" class="btn-primary" style="font-size:12px"><i class="fa-solid fa-paper-plane"></i> Bagikan</button>
+        </form>
+    </div>
+</div>
+@endif
+
+{{-- Filter --}}
+<form method="GET" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+    <input class="inp" style="flex:1;min-width:200px" name="q" value="{{ request('q') }}" placeholder="Cari posisi atau perusahaan...">
+    <select class="inp" style="width:170px" name="jurusan_id" onchange="this.form.submit()">
+        <option value="">Semua Jurusan</option>
+        @foreach(\App\Models\Jurusan::all() as $j)
+            <option value="{{ $j->id }}" {{ request('jurusan_id')==$j->id?'selected':'' }}>{{ $j->name }}</option>
+        @endforeach
+    </select>
+    <select class="inp" style="width:130px" name="type" onchange="this.form.submit()">
+        <option value="">Semua Tipe</option>
+        @foreach(['Magang','Full-time','Part-time','Freelance'] as $t)
+            <option value="{{ $t }}" {{ request('type')===$t?'selected':'' }}>{{ $t }}</option>
+        @endforeach
+    </select>
+    <button type="submit" class="btn-primary" style="padding:9px 16px;font-size:12px"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
+</form>
+
+@forelse($jobs as $job)
+@php
+    $isOwner        = $isAlumni && $job->posted_by === $user->id;
+    $isTeacherOwner = $isTeacher && $job->posted_by === $user->id;
+    // Admin bisa kelola semua, guru hanya miliknya, alumni hanya miliknya
+    $editUrl   = $isAdmin ? '/admin/jobs/'.$job->id.'/edit'
+               : ($isTeacherOwner ? '/teacher/jobs/'.$job->id.'/edit'
+               : ($isOwner        ? '/alumni/jobs/'.$job->id.'/edit' : null));
+    $deleteUrl = $isAdmin ? '/admin/jobs/'.$job->id
+               : ($isTeacherOwner ? '/teacher/jobs/'.$job->id
+               : ($isOwner        ? '/alumni/jobs/'.$job->id : null));
+@endphp
+<div class="card" style="margin-bottom:12px;transition:border-color .2s"
+     onmouseover="this.style.borderColor='#93C5FD'" onmouseout="this.style.borderColor='#E2E8F0'">
+    <div style="display:flex;gap:14px;align-items:flex-start">
+        <div style="width:48px;height:48px;border-radius:12px;background:#F1F5F9;border:1px solid #E2E8F0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#0F2744;flex-shrink:0;overflow:hidden">
+            @if($job->image)<img src="{{ Storage::url($job->image) }}" style="width:100%;height:100%;object-fit:cover">
+            @else {{ strtoupper(substr($job->company,0,2)) }} @endif
+        </div>
+        <div style="flex:1;min-width:0">
+            <div style="font-size:15px;font-weight:800;color:#0F172A;margin-bottom:2px">{{ $job->title }}</div>
+            <div style="font-size:12px;color:#334155;font-weight:600">{{ $job->company }}</div>
+            <div style="font-size:11px;color:#94A3B8;margin-top:2px;display:flex;gap:12px;flex-wrap:wrap">
+                @if($job->location)<span><i class="fa-solid fa-location-dot" style="font-size:10px"></i> {{ $job->location }}</span>@endif
+                @if($job->poster)<span><i class="fa-solid fa-user" style="font-size:10px"></i> Dibagikan oleh {{ $job->poster->name }}</span>@endif
+                <span><i class="fa-regular fa-clock" style="font-size:10px"></i> {{ $job->created_at->diffForHumans() }}</span>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+                @if($job->jurusan)<span class="bdg bdg-dkv"><i class="fa-solid fa-graduation-cap" style="font-size:9px"></i> {{ $job->jurusan->name }}</span>@endif
+                @if($job->type)<span class="bdg bdg-g">{{ $job->type }}</span>@endif
+                @if($job->salary)<span class="bdg" style="background:#ECFDF5;color:#065F46">Rp {{ $job->salary }}</span>@endif
+                @if($job->source==='alumni')<span class="bdg" style="background:#F5F3FF;color:#7C3AED"><i class="fa-solid fa-user-graduate" style="font-size:9px"></i> Alumni Share</span>@endif
+                @if($job->minat_count > 0)<span class="bdg" style="background:#FEF3C7;color:#92400E"><i class="fa-solid fa-heart" style="font-size:9px"></i> {{ $job->minat_count }} berminat</span>@endif
+            </div>
+            <div style="font-size:12px;color:#64748B;margin-top:8px;line-height:1.6;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">
+                {{ $job->description }}
+            </div>
+        </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #F1F5F9;flex-wrap:wrap;gap:8px">
+        <div style="font-size:11px;color:#94A3B8">Dipost {{ $job->created_at->format('d M Y') }}</div>
+        <div style="display:flex;gap:8px;align-items:center">
+            <a href="/jobs/{{ $job->id }}" class="btn-outline" style="padding:7px 14px;font-size:12px">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Lihat Detail
+            </a>
+            @if($isStudent && !$isOwner)
+                @php $sudahMinat = in_array($job->id, $userMinatIds); @endphp
+                @if($sudahMinat)
+                    <form method="POST" action="/jobs/{{ $job->id }}/minat" onsubmit="event.preventDefault();var _f=this;showConfirm({type:'warning',title:'Batalkan Minat',message:'Nama kamu akan dihapus dari daftar peminat lowongan ini.',confirmText:'Ya, Batalkan',callback:function(){_f.submit()}})">
+                        @csrf @method('DELETE')
+                        <button type="submit" style="background:#D1FAE5;border:1px solid #6EE7B7;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;color:#065F46;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px">
+                            <i class="fa-solid fa-heart" style="color:#10B981"></i> Berminat
+                        </button>
+                    </form>
+                @else
+                    <form method="POST" action="/jobs/{{ $job->id }}/minat">
+                        @csrf
+                        <button type="submit" style="background:#fff;border:1.5px solid #E2E8F0;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;color:#334155;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px">
+                            <i class="fa-regular fa-heart"></i> Minat
+                        </button>
+                    </form>
+                @endif
+            @endif
+            @if($editUrl)
+                @php
+                    $appCount   = $job->applications()->count();
+                    $peminatUrl = $isAdmin ? '/admin/jobs/'.$job->id.'/applicants'
+                                : ($isOwner ? '/alumni/jobs/'.$job->id.'/applicants'
+                                : '/teacher/jobs/'.$job->id.'/applicants');
+                @endphp
+                <a href="{{ $peminatUrl }}" class="btn-sm" style="font-size:11px">
+                    <i class="fa-solid fa-users"></i> {{ $appCount }} Minat
+                </a>
+                <a href="{{ $editUrl }}" class="btn-sm"><i class="fa-solid fa-pen"></i> Edit</a>
+                <form method="POST" action="{{ $deleteUrl }}" id="delJobList" onsubmit="event.preventDefault();var _f=this;showConfirm({type:'danger',title:'Hapus Lowongan',message:'Lowongan ini beserta semua data peminat akan dihapus permanen.',confirmText:'Ya, Hapus',callback:function(){_f.submit()}})">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="btn-danger"><i class="fa-solid fa-trash"></i></button>
+                </form>
+            @endif
+        </div>
+    </div>
+</div>
+@empty
+<div class="card" style="text-align:center;padding:48px">
+    <i class="fa-solid fa-briefcase" style="font-size:40px;color:#CBD5E1;margin-bottom:14px;display:block"></i>
+    <div style="font-size:14px;font-weight:700;margin-bottom:6px">Belum ada lowongan</div>
+    <div style="font-size:12px;color:#94A3B8">Lowongan akan muncul di sini setelah ditambahkan.</div>
+</div>
+@endforelse
+{{ $jobs->links() }}
+@endsection

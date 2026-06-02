@@ -1,0 +1,193 @@
+<?php
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use Illuminate\Support\Facades\Route;
+
+// ══ PUBLIC ══
+Route::get('/', fn() => view('welcome'));
+Route::get('/login',  [AuthController::class,'showLogin'])->name('login');
+Route::post('/login', [AuthController::class,'login']);
+Route::get('/register',  [AuthController::class,'showRegister'])->name('register');
+Route::post('/register', [AuthController::class,'register']);
+Route::get('/classes/filter', [AuthController::class,'getClasses']);
+Route::post('/logout', [AuthController::class,'logout'])->name('logout');
+
+Route::get('/forgot-password', [AuthController::class,'showForgotPassword']);
+Route::post('/forgot-password', [AuthController::class,'sendResetLink']);
+
+Route::get('/reset-password/{token}', [AuthController::class,'showResetPassword']);
+Route::post('/reset-password', [AuthController::class,'resetPassword']);
+
+// Verifikasi email - bisa diakses tanpa login (user baru daftar belum login)
+Route::get('/email/verify/{id}/{hash}', function (\Illuminate\Http\Request $request, $id, $hash) {
+    $user = \App\Models\User::findOrFail($id);
+
+    if (! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
+        return redirect('/login')->withErrors(['email' => 'Link verifikasi tidak valid atau sudah kedaluwarsa.']);
+    }
+
+    if (! $user->hasVerifiedEmail()) {
+        $user->forceFill(['email_verified_at' => now()])->save();
+    }
+
+    return redirect('/login')->with('success', 'Email berhasil diverifikasi! Silakan login sekarang.');
+})->name('verification.verify');
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/email/verify', function () {
+        return view('auth.verify-email');
+    })->name('verification.notice');
+
+    Route::post('/email/verification-notification', function (\Illuminate\Http\Request $request) {
+        $request->user()->sendEmailVerificationNotification();
+        return back()->with('success', 'Link verifikasi dikirim ulang ke email kamu.');
+    })->middleware(['throttle:6,1'])->name('verification.send');
+});
+
+
+// ══ AUTH – semua role ══
+Route::middleware(['auth'])->group(function () {
+
+    // Dashboard tunggal – controller sendiri yg bedain per role
+    Route::get('/dashboard', [DashboardController::class,'index'])->name('dashboard');
+
+    // Profile – semua role
+    Route::get('/profile',          [\App\Http\Controllers\Student\ProfileController::class,'index'])->name('profile');
+    Route::post('/profile',         [\App\Http\Controllers\Student\ProfileController::class,'store']);
+    Route::patch('/profile',        [\App\Http\Controllers\Student\ProfileController::class,'update']);
+    Route::post('/profile/password', [\App\Http\Controllers\Student\ProfileController::class,'updatePassword']);
+    Route::post('/profile/photo',    [\App\Http\Controllers\Student\ProfileController::class,'uploadPhoto'])->name('profile.photo');
+    Route::delete('/profile/photo',  [\App\Http\Controllers\Student\ProfileController::class,'deletePhoto'])->name('profile.photo.delete');
+
+    // Direktori user & profil publik
+    Route::get('/directory',       [\App\Http\Controllers\DirectoryController::class,'index'])->name('directory');
+    Route::get('/directory/{id}',  [\App\Http\Controllers\DirectoryController::class,'show'])->name('directory.show');
+
+    // Notifikasi – semua role
+    Route::get('/notifications',                [\App\Http\Controllers\NotificationController::class,'index'])->name('notifications');
+    Route::post('/notifications/{id}/read',     [\App\Http\Controllers\NotificationController::class,'markRead'])->name('notifications.read');
+    Route::post('/notifications/read-all',      [\App\Http\Controllers\NotificationController::class,'markAllRead'])->name('notifications.read-all');
+    Route::delete('/notifications/{id}',        [\App\Http\Controllers\NotificationController::class,'destroy'])->name('notifications.destroy');
+    Route::delete('/notifications/read/all',    [\App\Http\Controllers\NotificationController::class,'destroyRead'])->name('notifications.destroy-read');
+    Route::delete('/notifications/all/clear',   [\App\Http\Controllers\NotificationController::class,'destroyAll'])->name('notifications.destroy-all');
+
+    // Lowongan – semua role bisa lihat index, tapi flow middleware di route-nya
+    // PENTING: /jobs/create HARUS sebelum /jobs/{job} agar tidak ter-capture
+    Route::middleware(['flow'])->group(function () {
+        Route::get('/jobs',        [\App\Http\Controllers\JobController::class,'index'])->name('jobs.index');
+        Route::get('/jobs/create', [\App\Http\Controllers\JobController::class,'create']);
+        Route::get('/jobs/{job}',  [\App\Http\Controllers\JobController::class,'show'])->name('jobs.show');
+    });
+});
+
+// ══ STUDENT – harus approved & profile lengkap ══
+Route::middleware(['auth','flow','role:student'])->group(function () {
+
+    // Berita
+    Route::get('/announcements', [\App\Http\Controllers\Student\AnnouncementController::class,'index'])->name('announcements');
+    Route::get('/announcements/{id}', [\App\Http\Controllers\Student\AnnouncementController::class,'show'])->name('announcements.show');
+
+    // Kuisioner
+    Route::get('/questionnaire',         [\App\Http\Controllers\Student\QuestionnaireController::class,'index'])->name('questionnaire');
+    Route::post('/questionnaire/{id}/answer', [\App\Http\Controllers\Student\QuestionnaireController::class,'answer']);
+
+
+
+    // Minat lowongan
+    Route::post('/jobs/{id}/minat',   [\App\Http\Controllers\JobController::class,'minat'])->name('jobs.minat');
+    Route::delete('/jobs/{id}/minat', [\App\Http\Controllers\JobController::class,'batalMinat'])->name('jobs.minat.batal');
+
+    // Forum
+    Route::get('/forum',           [\App\Http\Controllers\Student\ForumController::class,'index'])->name('forum.index');
+    Route::get('/forum/create',    [\App\Http\Controllers\Student\ForumController::class,'create'])->name('forum.create');
+    Route::post('/forum',          [\App\Http\Controllers\Student\ForumController::class,'store'])->name('forum.store');
+    Route::get('/forum/{forum}',   [\App\Http\Controllers\Student\ForumController::class,'show'])->name('forum.show');
+    Route::delete('/forum/{forum}',[\App\Http\Controllers\Student\ForumController::class,'destroy'])->name('forum.destroy');
+    Route::post('/forum/{id}/comment',       [\App\Http\Controllers\Student\ForumController::class,'comment'])->name('forum.comment');
+    Route::get('/forum/{forum}/comment/{comment}/edit',  [\App\Http\Controllers\Student\ForumController::class,'editComment'])->name('forum.comment.edit');
+    Route::patch('/forum/{forum}/comment/{comment}',     [\App\Http\Controllers\Student\ForumController::class,'updateComment'])->name('forum.comment.update');
+    Route::delete('/forum/{forum}/comment/{comment}',    [\App\Http\Controllers\Student\ForumController::class,'destroyComment'])->name('forum.comment.destroy');
+
+    // Alumni (cek graduated di controller)
+    Route::get('/alumni/status',  [\App\Http\Controllers\Student\AlumniStatusController::class,'index'])->name('alumni.status');
+    Route::post('/alumni/status', [\App\Http\Controllers\Student\AlumniStatusController::class,'update'])->name('alumni.status.update');
+    Route::get('/alumni/career',  [\App\Http\Controllers\Student\CareerController::class,'index'])->name('alumni.career');
+    Route::post('/alumni/experience',        [\App\Http\Controllers\Student\CareerController::class,'storeExperience'])->name('alumni.experience.store');
+    Route::delete('/alumni/experience/{id}', [\App\Http\Controllers\Student\CareerController::class,'destroyExperience'])->name('alumni.experience.destroy');
+    Route::post('/alumni/education',         [\App\Http\Controllers\Student\CareerController::class,'storeEducation'])->name('alumni.education.store');
+    Route::delete('/alumni/education/{id}',  [\App\Http\Controllers\Student\CareerController::class,'destroyEducation'])->name('alumni.education.destroy');
+
+    // Lowongan alumni (graduated bisa share lowongan)
+    Route::post('/alumni/jobs',                          [\App\Http\Controllers\Student\AlumniJobController::class,'store'])->name('alumni.jobs.store');
+    Route::get('/alumni/jobs/{job}/edit',                [\App\Http\Controllers\Student\AlumniJobController::class,'edit'])->name('alumni.jobs.edit');
+    Route::put('/alumni/jobs/{job}',                     [\App\Http\Controllers\Student\AlumniJobController::class,'update'])->name('alumni.jobs.update');
+    Route::delete('/alumni/jobs/{job}',                  [\App\Http\Controllers\Student\AlumniJobController::class,'destroy'])->name('alumni.jobs.destroy');
+    // Alumni bisa lihat peminat lowongannya sendiri
+    Route::get('/alumni/jobs/{job}/applicants',          [\App\Http\Controllers\JobController::class,'applicants'])->name('alumni.jobs.applicants');
+
+});
+
+// ══ TEACHER ══
+Route::middleware(['auth','role:teacher'])->prefix('teacher')->name('teacher.')->group(function () {
+
+    // Berita (CRUD milik sendiri)
+    Route::resource('/announcements', \App\Http\Controllers\Teacher\AnnouncementController::class);
+
+    // Kuisioner
+    Route::get('/questionnaires',                    [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'index'])->name('questionnaires');
+    Route::post('/questionnaires',                   [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'store'])->name('questionnaires.store');
+    Route::get('/questionnaires/{id}/questions',     [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'questions'])->name('questionnaires.questions');
+    Route::get('/questionnaires/{id}/results',      [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'results'])->name('questionnaires.results');
+    Route::post('/questionnaires/{id}/questions',    [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'storeQuestion'])->name('questionnaires.questions.store');
+    Route::post('/questionnaires/{id}/toggle',       [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'toggleActive'])->name('questionnaires.toggle');
+    Route::delete('/questionnaires/{id}',            [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'destroy'])->name('questionnaires.destroy');
+    Route::post('/questionnaires/{id}/archive',      [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'archive'])->name('questionnaires.archive');
+    Route::post('/questionnaires/{id}/unarchive',    [\App\Http\Controllers\Teacher\QuestionnaireManagementController::class,'unarchive'])->name('questionnaires.unarchive');
+
+    // Kelulusan Siswa
+    Route::get('/graduation',  [\App\Http\Controllers\Teacher\GraduationController::class,'index']);
+    Route::post('/graduation', [\App\Http\Controllers\Teacher\GraduationController::class,'update'])->name('graduation.update');
+
+    // Lihat pelamar & update status
+    Route::get('/jobs/{job}/applicants', [\App\Http\Controllers\JobController::class,'applicants'])->name('jobs.applicants');
+    // Lowongan CRUD (teacher)
+    Route::post('/jobs',           [\App\Http\Controllers\JobController::class,'store']);
+    Route::get('/jobs/{job}/edit', [\App\Http\Controllers\JobController::class,'edit']);
+    Route::put('/jobs/{job}',      [\App\Http\Controllers\JobController::class,'update']);
+    Route::delete('/jobs/{job}',   [\App\Http\Controllers\JobController::class,'destroy']);
+});
+
+// ══ ADMIN ══
+Route::middleware(['auth','role:admin'])->prefix('admin')->name('admin.')->group(function () {
+
+    Route::get('/dashboard', [\App\Http\Controllers\Admin\DashboardController::class,'index'])->name('dashboard');
+
+    // CRUD data master
+    Route::resource('/users',    \App\Http\Controllers\Admin\UserController::class)->except(['create','show','edit']);
+    Route::resource('/jurusan',  \App\Http\Controllers\Admin\JurusanController::class)->except(['create','show','edit']);
+    Route::resource('/angkatan', \App\Http\Controllers\Admin\AngkatanController::class)->except(['create','show','edit']);
+    Route::resource('/classes',  \App\Http\Controllers\Admin\ClassController::class)->except(['create','show','edit']);
+
+    // Kelulusan massal
+    Route::get('/graduation',       [\App\Http\Controllers\Admin\GraduationController::class,'index']);
+    Route::post('/graduation/bulk', [\App\Http\Controllers\Admin\GraduationController::class,'bulk'])->name('graduation.bulk');
+
+    // Berita (full CRUD)
+    Route::resource('/announcements', \App\Http\Controllers\Admin\AnnouncementController::class);
+
+    // Ekspor Data
+    Route::get('/export',                [\App\Http\Controllers\Admin\ExportController::class,'index'])->name('export');
+    Route::get('/export/siswa',          [\App\Http\Controllers\Admin\ExportController::class,'exportSiswa'])->name('export.siswa');
+    Route::get('/export/alumni',         [\App\Http\Controllers\Admin\ExportController::class,'exportAlumni'])->name('export.alumni');
+    Route::get('/export/kuesioner/{id}', [\App\Http\Controllers\Admin\ExportController::class,'exportKuesioner'])->name('export.kuesioner');
+
+    // Lihat pelamar & update status (admin)
+    Route::get('/jobs/{job}/applicants', [\App\Http\Controllers\JobController::class,'applicants']);
+    // Lowongan CRUD (admin)
+    Route::get('/jobs',            [\App\Http\Controllers\JobController::class,'index']);
+    Route::get('/jobs/create',     [\App\Http\Controllers\JobController::class,'create'])->name('jobs.create');
+    Route::post('/jobs',           [\App\Http\Controllers\JobController::class,'store'])->name('jobs.store');
+    Route::get('/jobs/{job}/edit', [\App\Http\Controllers\JobController::class,'edit'])->name('jobs.edit');
+    Route::put('/jobs/{job}',      [\App\Http\Controllers\JobController::class,'update'])->name('jobs.update');
+    Route::delete('/jobs/{job}',   [\App\Http\Controllers\JobController::class,'destroy'])->name('jobs.destroy');
+});

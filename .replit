@@ -1,0 +1,12 @@
+run = "php artisan serve --host=0.0.0.0 --port=8080"
+entrypoint = "artisan"
+
+[nix]
+channel = "stable-24_05"
+
+[deployment]
+run = ["sh", "-c", "php artisan migrate --force && php artisan storage:link && php artisan serve --host=0.0.0.0 --port=8080"]
+
+[[ports]]
+localPort = 8080
+externalPort = 80
