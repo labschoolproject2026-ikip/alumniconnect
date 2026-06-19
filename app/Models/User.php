@@ -32,11 +32,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'password'                 => 'hashed',
     ];
 
-    public function class()           { return $this->belongsTo(Classes::class, 'class_id'); }
-    /**
-     * Override: guru & admin tidak butuh verifikasi email.
-     * Hanya siswa yang wajib verifikasi.
-     */
+    // ── Override: guru & admin tidak butuh verifikasi email ──
     public function hasVerifiedEmail(): bool
     {
         if (in_array($this->role, ['teacher', 'admin'])) {
@@ -45,6 +41,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->email_verified_at !== null;
     }
 
+    // ── Relasi (100% sama dengan source asli ZIP) ────────────
+    public function class()           { return $this->belongsTo(Classes::class, 'class_id'); }
     public function profile()         { return $this->hasOne(StudentProfile::class); }
     public function classHistories()  { return $this->hasMany(ClassHistory::class); }
     public function questionnaireAnswers() { return $this->hasMany(QuestionnaireAnswer::class); }
