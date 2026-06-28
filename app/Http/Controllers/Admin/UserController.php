@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Validator;
 use App\Mail\AkunGuruMail;
 
 class UserController extends Controller
@@ -25,7 +26,8 @@ class UserController extends Controller
 
     public function store(Request $r)
     {
-        $r->validate([
+        // ── Validasi (pakai Validator manual agar pesan error bisa tampil di banner & modal bisa dibuka ulang) ──
+        $validator = Validator::make($r->all(), [
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|min:6',
@@ -33,34 +35,56 @@ class UserController extends Controller
             'class_id' => 'nullable|exists:classes,id',
         ], [
             'name.required'     => 'Nama wajib diisi.',
+            'name.max'          => 'Nama maksimal 255 karakter.',
             'email.required'    => 'Email wajib diisi.',
             'email.email'       => 'Format email tidak valid.',
             'email.unique'      => 'Email ini sudah terdaftar.',
             'password.required' => 'Password wajib diisi.',
             'password.min'      => 'Password minimal 6 karakter.',
             'role.required'     => 'Role wajib dipilih.',
+            'role.in'           => 'Role tidak valid.',
+            'class_id.exists'   => 'Kelas yang dipilih tidak valid.',
         ]);
 
-        User::create([
-            'name'                => $r->name,
-            'email'               => $r->email,
-            'password'            => Hash::make($r->password),
-            'email_verified_at'   => now(),
-            'role'                => $r->role,
-            'class_id'            => $r->class_id,
-            'verification_status' => 'approved',
-            'student_status'      => 'active',
-        ]);
+        if ($validator->fails()) {
+            // Kembalikan error + input lama; 'error' flash dipakai banner, 'open_modal' untuk membuka kembali modal.
+            return back()
+                ->withErrors($validator)
+                ->withInput()
+                ->with('error', $validator->errors()->first())
+                ->with('open_modal', 'tambah');
+        }
 
+        // ── Buat user (dibungkus try/catch agar error DB tampil jelas, bukan layar putih 500) ──
         try {
-            Mail::to($r->email)->send(new AkunGuruMail(
-                nama:     $r->name,
-                email:    $r->email,
+            $user = User::create([
+                'name'                => $r->name,
+                'email'               => $r->email,
+                'password'            => Hash::make($r->password),
+                'email_verified_at'   => now(),
+                'role'                => $r->role,
+                'class_id'            => $r->class_id,
+                'verification_status' => 'approved',
+                'student_status'      => 'active',
+            ]);
+        } catch (\Throwable $e) {
+            return back()
+                ->withInput()
+                ->with('error', 'Gagal membuat user: ' . $e->getMessage())
+                ->with('open_modal', 'tambah');
+        }
+
+        // ── Kirim email kredensial (tidak boleh menggagalkan/menutupi pembuatan user) ──
+        // Pakai \Throwable agar SMTP yang lambat/gagal tidak mem-block atau melempar fatal.
+        try {
+            Mail::to($user->email)->send(new AkunGuruMail(
+                nama:     $user->name,
+                email:    $user->email,
                 password: $r->password,
-                role:     $r->role,
+                role:     $user->role,
             ));
-            return back()->with('success', 'User berhasil ditambahkan. Kredensial dikirim ke ' . $r->email . '.');
-        } catch (\Exception $e) {
+            return back()->with('success', 'User berhasil ditambahkan. Kredensial dikirim ke ' . $user->email . '.');
+        } catch (\Throwable $e) {
             return back()->with('success', 'User berhasil ditambahkan. (Email gagal terkirim — sampaikan kredensial secara manual)');
         }
     }

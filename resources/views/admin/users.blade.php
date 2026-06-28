@@ -161,16 +161,31 @@
 
         <form method="POST" action="/admin/users" style="padding:0 24px 24px">
             @csrf
+
+            @if($errors->any())
+            <div style="background:#FEE2E2;border:1px solid #FCA5A5;border-radius:10px;
+                        padding:10px 14px;margin-bottom:14px">
+                <div style="font-size:12px;font-weight:700;color:#991B1B;display:flex;align-items:center;gap:6px;margin-bottom:4px">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Gagal menyimpan user
+                </div>
+                <ul style="margin:0;padding-left:18px;font-size:11px;color:#991B1B;font-weight:600">
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+            @endif
+
             <div style="margin-bottom:14px">
                 <label class="lbl">Role *</label>
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px" class="role-grid">
                     @foreach([['teacher','Guru','fa-chalkboard-user','#8B5CF6'],['admin','Admin','fa-shield-halved','#EF4444'],['student','Siswa','fa-user-graduate','#2563EB']] as [$val,$lbl,$ico,$clr])
                     <label style="cursor:pointer">
                         <input type="radio" name="role" value="{{ $val }}" style="display:none"
-                               onchange="toggleRoleFields(this.value)" {{ $val==='teacher'?'checked':'' }}>
+                               onchange="toggleRoleFields(this.value)" {{ old('role','teacher')===$val?'checked':'' }}>
                         <div class="role-card" data-role="{{ $val }}"
-                             style="border:2px solid {{ $val==='teacher'?$clr:'#E2E8F0' }};
-                                    background:{{ $val==='teacher'?'#F5F3FF':'#fff' }};
+                             style="border:2px solid {{ old('role','teacher')===$val?$clr:'#E2E8F0' }};
+                                    background:{{ old('role','teacher')===$val?'#F5F3FF':'#fff' }};
                                     border-radius:10px;padding:10px;text-align:center;transition:all .15s">
                             <i class="fa-solid {{ $ico }}" style="font-size:18px;color:{{ $clr }};margin-bottom:4px;display:block"></i>
                             <div style="font-size:11px;font-weight:700;color:#334155">{{ $lbl }}</div>
@@ -182,11 +197,11 @@
 
             <div style="margin-bottom:12px">
                 <label class="lbl">Nama Lengkap *</label>
-                <input class="inp" type="text" name="name" placeholder="Nama sesuai data" required style="margin-top:4px">
+                <input class="inp" type="text" name="name" value="{{ old('name') }}" placeholder="Nama sesuai data" required style="margin-top:4px">
             </div>
             <div style="margin-bottom:12px">
                 <label class="lbl">Email *</label>
-                <input class="inp" type="email" name="email" placeholder="email@labschool.sch.id" required style="margin-top:4px">
+                <input class="inp" type="email" name="email" value="{{ old('email') }}" placeholder="email@labschool.sch.id" required style="margin-top:4px">
             </div>
             <div style="margin-bottom:14px">
                 <label class="lbl">Password *</label>
@@ -373,5 +388,16 @@ document.getElementById('modalTambahUser').addEventListener('click', function(e)
         if (el) { el.value = ''; el.disabled = id !== 'sel_angkatan'; }
     });
 });
+
+@if($errors->any() || session('open_modal') === 'tambah')
+// Buka kembali modal Tambah User saat validasi gagal, lalu sinkronkan tampilan role
+(function () {
+    var m = document.getElementById('modalTambahUser');
+    if (!m) return;
+    m.style.display = 'flex';
+    var checked = document.querySelector('input[name="role"]:checked');
+    if (checked) toggleRoleFields(checked.value);
+})();
+@endif
 </script>
 @endsection
