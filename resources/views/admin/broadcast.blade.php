@@ -3,7 +3,7 @@
 @section('content')
 
 <style>
-@media (max-width: 767px) { .bc-grid { grid-template-columns: 1fr !important; } }
+@media (max-width: 767px) { .bc-grid, .bc-outer { grid-template-columns: 1fr !important; } }
 </style>
 
 <div style="margin-bottom:16px">
@@ -11,7 +11,7 @@
     <div style="font-size:12px;color:#94A3B8">Kirim pesan ke alumni — terutama yang belum aktif — melalui email. Pilih filter untuk membatasi penerima.</div>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+<div class="bc-outer" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
 
     {{-- KOMPOSISI --}}
     <div>
@@ -70,7 +70,16 @@
 
     {{-- RIWAYAT --}}
     <div>
-        <div style="font-size:13px;font-weight:800;margin-bottom:12px">Riwayat Broadcast</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px">
+            <div style="font-size:13px;font-weight:800">Riwayat Broadcast</div>
+            @if($broadcasts->count())
+            <form method="POST" action="/admin/broadcast-clear" id="clearAllForm" style="margin:0">
+                @csrf @method('DELETE')
+                <button type="button" style="background:none;border:none;font-size:11px;color:#EF4444;cursor:pointer;font-family:var(--ff);font-weight:600;padding:0"
+                    onclick="showConfirm({type:'danger',title:'Hapus Semua Riwayat?',message:'Seluruh riwayat broadcast akan dihapus permanen. Email yang sudah terkirim tidak terpengaruh.',confirmText:'Ya, Hapus Semua',callback:function(){document.getElementById('clearAllForm').submit()}})">Hapus semua</button>
+            </form>
+            @endif
+        </div>
         @forelse($broadcasts as $b)
         <div class="card" style="margin-bottom:10px">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -79,6 +88,11 @@
             </div>
             <div style="font-size:11px;color:#94A3B8;margin-top:3px">{{ $b->filter_summary }}</div>
             <div style="font-size:11px;color:#94A3B8;margin-top:2px">{{ optional($b->sender)->name ?? 'Admin' }} · {{ $b->created_at->format('d M Y H:i') }}</div>
+            <form method="POST" action="/admin/broadcast/{{ $b->id }}" style="margin-top:8px;border-top:1px solid #F1F5F9;padding-top:8px">
+                @csrf @method('DELETE')
+                <button type="submit" style="background:none;border:none;font-size:11px;color:#94A3B8;cursor:pointer;font-family:var(--ff)"
+                    onclick="event.preventDefault();var f=this.closest('form');showConfirm({type:'danger',title:'Hapus Riwayat Ini?',message:'Riwayat broadcast ini akan dihapus permanen.',confirmText:'Ya, Hapus',callback:function(){f.submit()}})">🗑 Hapus</button>
+            </form>
         </div>
         @empty
         <div class="card" style="text-align:center;padding:20px;border:1.5px dashed #CBD5E1;background:#F8FAFF"><div style="font-size:12px;color:#94A3B8">Belum ada broadcast.</div></div>

@@ -77,6 +77,20 @@ class BroadcastController extends Controller
             . 'Sebagian email langsung dikirim, sisanya diproses otomatis di latar belakang.');
     }
 
+    // Hapus satu riwayat broadcast (penerima ikut terhapus via cascade DB)
+    public function destroy(Broadcast $broadcast)
+    {
+        $broadcast->delete();
+        return back()->with('success', 'Riwayat broadcast dihapus.');
+    }
+
+    // Hapus semua riwayat broadcast
+    public function destroyAll()
+    {
+        Broadcast::query()->delete();
+        return back()->with('success', 'Semua riwayat broadcast dihapus.');
+    }
+
     // ── Query penerima berdasarkan filter ──
     private function recipientQuery(Request $r)
     {

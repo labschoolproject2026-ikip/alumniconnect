@@ -170,9 +170,11 @@ Route::middleware(['auth','role:admin'])->prefix('admin')->name('admin.')->group
     Route::post('/graduation/bulk', [\App\Http\Controllers\Admin\GraduationController::class,'bulk'])->name('graduation.bulk');
 
     Route::resource('/announcements', \App\Http\Controllers\Admin\AnnouncementController::class);
-    Route::get('/broadcast',       [\App\Http\Controllers\Admin\BroadcastController::class, 'index'])->name('broadcast');
-    Route::get('/broadcast/count', [\App\Http\Controllers\Admin\BroadcastController::class, 'count'])->name('broadcast.count');
-    Route::post('/broadcast',      [\App\Http\Controllers\Admin\BroadcastController::class, 'send'])->name('broadcast.send');
+    Route::get('/broadcast',                [\App\Http\Controllers\Admin\BroadcastController::class, 'index'])->name('broadcast');
+    Route::get('/broadcast/count',          [\App\Http\Controllers\Admin\BroadcastController::class, 'count'])->name('broadcast.count');
+    Route::post('/broadcast',               [\App\Http\Controllers\Admin\BroadcastController::class, 'send'])->name('broadcast.send');
+    Route::delete('/broadcast-clear',       [\App\Http\Controllers\Admin\BroadcastController::class, 'destroyAll'])->name('broadcast.clear');
+    Route::delete('/broadcast/{broadcast}', [\App\Http\Controllers\Admin\BroadcastController::class, 'destroy'])->name('broadcast.destroy');
 
     Route::get('/export',                [\App\Http\Controllers\Admin\ExportController::class,'index'])->name('export');
     Route::get('/export/siswa',          [\App\Http\Controllers\Admin\ExportController::class,'exportSiswa'])->name('export.siswa');
