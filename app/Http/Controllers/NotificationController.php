@@ -13,6 +13,28 @@ class NotificationController extends Controller
         return view('notifications', compact('notifications'));
     }
 
+    // Polling: ambil notifikasi belum dibaca TANPA menandai read (untuk toast/pop-up)
+    public function poll()
+    {
+        $user = auth()->user();
+
+        $unread = $user->notifications()
+            ->where('is_read', false)
+            ->latest('id')
+            ->take(15)
+            ->get(['id', 'title', 'message', 'created_at']);
+
+        return response()->json([
+            'count' => $user->notifications()->where('is_read', false)->count(),
+            'items' => $unread->map(fn ($n) => [
+                'id'      => $n->id,
+                'title'   => $n->title,
+                'message' => $n->message,
+                'time'    => optional($n->created_at)->diffForHumans(),
+            ])->values(),
+        ]);
+    }
+
     // Tandai satu notif dibaca
     public function markRead($id)
     {

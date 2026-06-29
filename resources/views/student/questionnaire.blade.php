@@ -8,7 +8,9 @@
 
 @forelse($questionnaires as $q)
 @php
-    $qAnswered = collect($q->questions)->every(fn($qs) => in_array($qs->id, $answeredQuestionIds));
+    $hasQuestions = $q->questions->count() > 0;
+    $qAnswered = $hasQuestions
+        && collect($q->questions)->every(fn($qs) => in_array($qs->id, $answeredQuestionIds));
 @endphp
 
 <div class="card" style="margin-bottom:16px;{{ $qAnswered ? 'opacity:.75' : '' }}">
@@ -21,8 +23,8 @@
                 <strong>{{ $q->questions->count() }} pertanyaan</strong>
             </div>
         </div>
-        <span class="bdg {{ $qAnswered ? 'bdg-g' : 'bdg-a' }}" style="flex-shrink:0;margin-left:12px;padding:5px 12px;font-size:11px">
-            {{ $qAnswered ? '✓ Sudah Diisi' : '⏳ Belum Diisi' }}
+        <span class="bdg {{ $qAnswered ? 'bdg-g' : ($hasQuestions ? 'bdg-a' : 'bdg-gr') }}" style="flex-shrink:0;margin-left:12px;padding:5px 12px;font-size:11px">
+            {{ $qAnswered ? '✓ Sudah Diisi' : ($hasQuestions ? '⏳ Belum Diisi' : '• Belum Tersedia') }}
         </span>
     </div>
 
@@ -31,6 +33,12 @@
             <div style="font-size:24px;margin-bottom:6px">✅</div>
             <div style="font-size:13px;font-weight:700">Kuisioner sudah diisi</div>
             <div style="font-size:11px;color:#94A3B8;margin-top:4px">Terima kasih atas partisipasimu!</div>
+        </div>
+    @elseif(!$hasQuestions)
+        <div style="text-align:center;padding:20px;color:#64748B;background:#F8FAFC;border-radius:10px">
+            <div style="font-size:24px;margin-bottom:6px">📝</div>
+            <div style="font-size:13px;font-weight:700">Pertanyaan belum tersedia</div>
+            <div style="font-size:11px;color:#94A3B8;margin-top:4px">Kuisioner ini sedang disiapkan. Silakan cek kembali nanti.</div>
         </div>
     @else
         <form method="POST" action="/questionnaire/{{ $q->id }}/answer">

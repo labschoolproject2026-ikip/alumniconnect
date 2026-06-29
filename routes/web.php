@@ -55,6 +55,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/directory/{id}', [\App\Http\Controllers\DirectoryController::class,'show'])->name('directory.show');
 
     Route::get('/notifications',              [\App\Http\Controllers\NotificationController::class,'index'])->name('notifications');
+    Route::get('/notifications/poll', [\App\Http\Controllers\NotificationController::class,'poll'])->name('notifications.poll');
     Route::post('/notifications/{id}/read',   [\App\Http\Controllers\NotificationController::class,'markRead'])->name('notifications.read');
     Route::post('/notifications/read-all',    [\App\Http\Controllers\NotificationController::class,'markAllRead'])->name('notifications.read-all');
     Route::delete('/notifications/{id}',      [\App\Http\Controllers\NotificationController::class,'destroy'])->name('notifications.destroy');
@@ -96,8 +97,20 @@ Route::middleware(['auth','flow','role:student'])->group(function () {
     Route::get('/alumni/career',             [\App\Http\Controllers\Student\CareerController::class,'index'])->name('alumni.career');
     Route::post('/alumni/experience',        [\App\Http\Controllers\Student\CareerController::class,'storeExperience'])->name('alumni.experience.store');
     Route::delete('/alumni/experience/{id}', [\App\Http\Controllers\Student\CareerController::class,'destroyExperience'])->name('alumni.experience.destroy');
+    
     Route::post('/alumni/education',         [\App\Http\Controllers\Student\CareerController::class,'storeEducation'])->name('alumni.education.store');
     Route::delete('/alumni/education/{id}',  [\App\Http\Controllers\Student\CareerController::class,'destroyEducation'])->name('alumni.education.destroy');
+     // Keahlian
+    Route::post('/alumni/skill',             [\App\Http\Controllers\Student\CareerController::class,'storeSkill'])->name('alumni.skill.store');
+    Route::delete('/alumni/skill/{id}',      [\App\Http\Controllers\Student\CareerController::class,'destroySkill'])->name('alumni.skill.destroy');
+
+    // Prestasi
+    Route::post('/alumni/achievement',       [\App\Http\Controllers\Student\CareerController::class,'storeAchievement'])->name('alumni.achievement.store');
+    Route::post('/alumni/summary', [\App\Http\Controllers\Student\CareerController::class,'storeSummary'])->name('alumni.summary.store');
+    Route::delete('/alumni/achievement/{id}',[\App\Http\Controllers\Student\CareerController::class,'destroyAchievement'])->name('alumni.achievement.destroy');
+
+    // Export CV (PDF)
+    Route::get('/alumni/cv',                 [\App\Http\Controllers\Student\CvController::class,'download'])->name('alumni.cv');
 
     // Alumni job sharing
     Route::post('/alumni/jobs',               [\App\Http\Controllers\Student\AlumniJobController::class,'store'])->name('alumni.jobs.store');
@@ -157,6 +170,9 @@ Route::middleware(['auth','role:admin'])->prefix('admin')->name('admin.')->group
     Route::post('/graduation/bulk', [\App\Http\Controllers\Admin\GraduationController::class,'bulk'])->name('graduation.bulk');
 
     Route::resource('/announcements', \App\Http\Controllers\Admin\AnnouncementController::class);
+    Route::get('/broadcast',       [\App\Http\Controllers\Admin\BroadcastController::class, 'index'])->name('broadcast');
+    Route::get('/broadcast/count', [\App\Http\Controllers\Admin\BroadcastController::class, 'count'])->name('broadcast.count');
+    Route::post('/broadcast',      [\App\Http\Controllers\Admin\BroadcastController::class, 'send'])->name('broadcast.send');
 
     Route::get('/export',                [\App\Http\Controllers\Admin\ExportController::class,'index'])->name('export');
     Route::get('/export/siswa',          [\App\Http\Controllers\Admin\ExportController::class,'exportSiswa'])->name('export.siswa');

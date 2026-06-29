@@ -41,7 +41,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->email_verified_at !== null;
     }
 
-    // ── Relasi (100% sama dengan source asli ZIP) ────────────
+    // ── Relasi ───────────────────────────────────────────────
     public function class()           { return $this->belongsTo(Classes::class, 'class_id'); }
     public function profile()         { return $this->hasOne(StudentProfile::class); }
     public function classHistories()  { return $this->hasMany(ClassHistory::class); }
@@ -49,6 +49,8 @@ class User extends Authenticatable implements MustVerifyEmail
     public function alumniStatuses()  { return $this->hasMany(AlumniStatus::class); }
     public function experiences()     { return $this->hasMany(AlumniExperience::class); }
     public function educations()      { return $this->hasMany(AlumniEducation::class); }
+    public function skills()          { return $this->hasMany(AlumniSkill::class); }
+    public function achievements()    { return $this->hasMany(AlumniAchievement::class); }
     public function forums()          { return $this->hasMany(Forum::class); }
     public function forumComments()   { return $this->hasMany(ForumComment::class); }
     public function notifications()   { return $this->hasMany(Notification::class); }

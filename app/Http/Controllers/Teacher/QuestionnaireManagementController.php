@@ -5,6 +5,7 @@ use App\Models\Questionnaire;
 use App\Models\QuestionnaireQuestion;
 use App\Models\QuestionnaireOption;
 use App\Models\QuestionnaireAnswer;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -27,13 +28,43 @@ class QuestionnaireManagementController extends Controller
             'title.required' => 'Judul kuesioner wajib diisi.',
             'title.max'      => 'Judul maksimal 255 karakter.',
         ]);
-        Questionnaire::create([
+        $questionnaire = Questionnaire::create([
             'title'       => $r->title,
             'description' => $r->description,
             'created_by'  => auth()->id(),
             'is_active'   => true,
         ]);
+
+        // Notifikasi ke seluruh alumni/siswa bahwa ada kuesioner baru
+        $this->notifyStudents(
+            'Kuesioner Baru',
+            'Kuesioner "' . $questionnaire->title . '" telah tersedia. Mohon untuk mengisinya.'
+        );
+
         return back()->with('success','Kuesioner berhasil dibuat.');
+    }
+
+    /**
+     * Kirim notifikasi (bulk) ke semua user dengan role student/alumni.
+     * Pakai insert() agar efisien walau penerimanya banyak.
+     */
+    private function notifyStudents(string $title, string $message): void
+    {
+        $now = now();
+        $rows = User::where('role', 'student')
+            ->pluck('id')
+            ->map(fn ($uid) => [
+                'user_id'    => $uid,
+                'title'      => $title,
+                'message'    => $message,
+                'is_read'    => false,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->all();
+
+        if (!empty($rows)) {
+            Notification::insert($rows);
+        }
     }
 
     public function questions($id)

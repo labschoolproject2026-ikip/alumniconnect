@@ -392,6 +392,9 @@
                 <a href="/admin/announcements" class="sb-item {{ str_starts_with($cur,'admin.announcements')?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-bullhorn"></i></span><span class="sb-label">Berita</span>
                 </a>
+                   <a href="/admin/broadcast" class="sb-item {{ str_starts_with($cur,'admin.broadcast')?'active':'' }}" onclick="closeMobileSidebar()">
+                    <span class="sb-icon"><i class="fa-solid fa-tower-broadcast"></i></span><span class="sb-label">Broadcast Email</span>
+                </a> 
                 <a href="/admin/jobs" class="sb-item {{ str_starts_with($cur,'admin.jobs')?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-briefcase"></i></span><span class="sb-label">Info Lowongan</span>
                 </a>
@@ -443,7 +446,7 @@
             <div class="topbar-title">@yield('page-title','Dashboard')</div>
             <a href="/notifications" class="topbar-notif">
                 <i class="fa-regular fa-bell" style="color:#64748B"></i>
-                @if($unreadNotif>0)<span class="notif-dot"></span>@endif
+                <span class="notif-dot" id="notifDot" style="{{ $unreadNotif>0 ? '' : 'display:none' }}"></span>
             </a>
             <form method="POST" action="{{ route('logout') }}" id="logoutFormTopbar" class="topbar-logout" style="border:none;padding:0;margin:0;">
                 @csrf
@@ -460,12 +463,8 @@
             </a>
         </header>
         <main class="content-area">
-            @if(session('success'))
-                <div class="alert-success"><i class="fa-solid fa-circle-check"></i> {{ session('success') }}</div>
-            @endif
-            @if(session('error'))
-                <div class="alert-error"><i class="fa-solid fa-triangle-exclamation"></i> {{ session('error') }}</div>
-            @endif
+            @if(session('success'))<div data-flash="success" data-msg="{{ session('success') }}" style="display:none"></div>@endif
+            @if(session('error'))<div data-flash="error" data-msg="{{ session('error') }}" style="display:none"></div>@endif
             @yield('content')
         </main>
     </div>
@@ -643,6 +642,113 @@ function confirmLogout(formId) {
         callback:    function() { document.getElementById(formId).submit(); }
     });
 }
+</script>
+
+{{-- ════════ TOAST / POP-UP NOTIFIKASI (polling) ════════ --}}
+<style>
+.toast-wrap { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99999;
+    display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100% - 32px)); pointer-events: none; }
+.toast { pointer-events: auto; background: #fff; border: 1px solid #E2E8F0; border-left: 4px solid #0F2744;
+    border-radius: 12px; box-shadow: 0 12px 32px rgba(15,39,68,.16); padding: 12px 14px;
+    display: flex; gap: 10px; align-items: flex-start; animation: toastIn .35s cubic-bezier(.16,1,.3,1); }
+.toast.hide { animation: toastOut .3s forwards; }
+.toast-icn { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0; font-size: 14px; }
+.toast-title { font-size: 12.5px; font-weight: 800; color: #0F172A; }
+.toast-msg { font-size: 11.5px; color: #475569; margin-top: 1px; line-height: 1.4; }
+.toast-close { background: none; border: none; color: #CBD5E1; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; }
+.toast-link { font-size: 11px; font-weight: 700; color: #2563EB; text-decoration: none; margin-top: 5px; display: inline-block; }
+.toast-success { border-left-color: #059669; }
+.toast-error   { border-left-color: #DC2626; }
+@keyframes toastIn  { from { opacity: 0; transform: translateY(-14px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes toastOut { to { opacity: 0; transform: translateY(-10px); } }
+</style>
+
+<script>
+(function () {
+    var USER_ID = {{ $user->id }};
+    var KEY     = 'notif_last_seen_' + USER_ID;
+    var POLL_MS = 25000;
+    var wrap    = null;
+
+    function ensureWrap() {
+        if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; document.body.appendChild(wrap); }
+        return wrap;
+    }
+    function esc(s) { var d = document.createElement('div'); d.textContent = (s == null ? '' : s); return d.innerHTML; }
+    function iconFor(v) {
+        if (v === 'success') return ['#D1FAE5', '#059669', 'fa-solid fa-circle-check'];
+        if (v === 'error')   return ['#FEE2E2', '#DC2626', 'fa-solid fa-triangle-exclamation'];
+        return ['#EAF0F7', '#0F2744', 'fa-regular fa-bell'];
+    }
+    function showToast(o) {
+        var w  = ensureWrap();
+        var ic = iconFor(o.variant);
+        var t  = document.createElement('div');
+        t.className = 'toast' + (o.variant === 'success' ? ' toast-success' : (o.variant === 'error' ? ' toast-error' : ''));
+        var link = o.link ? '<a class="toast-link" href="' + o.link + '">Lihat →</a>' : '';
+        t.innerHTML =
+            '<div class="toast-icn" style="background:' + ic[0] + ';color:' + ic[1] + '"><i class="' + ic[2] + '"></i></div>' +
+            '<div style="flex:1;min-width:0">' +
+                '<div class="toast-title">' + esc(o.title) + '</div>' +
+                (o.message ? '<div class="toast-msg">' + esc(o.message) + '</div>' : '') + link +
+            '</div>' +
+            '<button class="toast-close" aria-label="Tutup">&times;</button>';
+        w.appendChild(t);
+        var close = function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); };
+        t.querySelector('.toast-close').onclick = close;
+        setTimeout(close, o.duration || 6000);
+    }
+
+    // 1) Pesan flash (success/error) → toast meluncur dari atas
+    document.querySelectorAll('[data-flash]').forEach(function (el) {
+        var v = el.getAttribute('data-flash');
+        showToast({ variant: v, title: v === 'success' ? 'Berhasil' : 'Perhatian', message: el.getAttribute('data-msg') });
+    });
+
+    // 2) Polling notifikasi (pop-up otomatis tanpa refresh)
+    function lastSeen()  { return parseInt(localStorage.getItem(KEY) || '0', 10); }
+    function setSeen(v)  { localStorage.setItem(KEY, String(v)); }
+    function updateDot(c){ var d = document.getElementById('notifDot'); if (d) d.style.display = c > 0 ? '' : 'none'; }
+
+    var isFirstPoll = true;
+    var MAX_ON_LOAD = 3; // maksimal toast notifikasi belum dibaca saat halaman pertama dibuka
+
+    function poll() {
+        fetch('/notifications/poll', { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+                if (!data) { isFirstPoll = false; return; }
+                updateDot(data.count || 0);
+                var items = data.items || []; // belum dibaca, urut terbaru dulu
+                if (!items.length) { isFirstPoll = false; return; }
+
+                var maxId = items.reduce(function (m, i) { return i.id > m ? i.id : m; }, 0);
+                var seen  = lastSeen();
+
+                // Kandidat toast: saat pertama kali (belum ada baseline) → semua yang belum dibaca;
+                // selain itu → hanya yang lebih baru dari yang terakhir ditampilkan.
+                var fresh = (seen === 0) ? items.slice() : items.filter(function (i) { return i.id > seen; });
+                fresh.sort(function (a, b) { return a.id - b.id; }); // urut lama→baru untuk ditampilkan
+
+                // Saat halaman baru dimuat, batasi maksimal 3 toast terbaru agar tidak membanjiri layar.
+                if (isFirstPoll && fresh.length > MAX_ON_LOAD) {
+                    fresh = fresh.slice(fresh.length - MAX_ON_LOAD);
+                }
+
+                fresh.forEach(function (it) {
+                    showToast({ variant: 'notif', title: it.title, message: it.message, link: '/notifications' });
+                });
+
+                if (maxId > seen) setSeen(maxId);
+                isFirstPoll = false;
+            })
+            .catch(function () { isFirstPoll = false; });
+    }
+
+    poll();
+    setInterval(poll, POLL_MS);
+})();
 </script>
 
 </body>
