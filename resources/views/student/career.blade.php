@@ -15,7 +15,7 @@
         <div style="font-size:16px;font-weight:800;color:#0F172A">Portofolio Saya</div>
         <div style="font-size:12px;color:#94A3B8">Lengkapi data di bawah, lalu unduh sebagai CV profesional.</div>
     </div>
-    <a href="{{ route('alumni.cv') }}" target="_blank" class="btn-primary">
+    <a href="{{ route('alumni.cv') }}?v={{ time() }}" target="_blank" class="btn-primary">
         <i class="fa-solid fa-file-arrow-down"></i> Export CV (PDF)
     </a>
 </div>

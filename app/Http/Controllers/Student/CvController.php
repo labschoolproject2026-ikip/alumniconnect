@@ -81,7 +81,18 @@ class CvController extends Controller
         $mpdf->SetAuthor($user->name);
         $mpdf->WriteHTML($html);
 
-        $filename = 'CV_' . preg_replace('/[^A-Za-z0-9]+/', '_', $user->name) . '.pdf';
+        // Token versi: berubah saat data CV diperbarui, agar HP tidak membuka
+        // file PDF lama yang sudah terunduh sebelumnya.
+        $ver = collect([
+            optional($user->profile)->updated_at,
+            $user->experiences->max('updated_at'),
+            $user->educations->max('updated_at'),
+            $user->skills->max('updated_at'),
+            $user->achievements->max('updated_at'),
+        ])->filter()->max();
+        $verToken = $ver ? $ver->timestamp : time();
+
+        $filename = 'CV_' . preg_replace('/[^A-Za-z0-9]+/', '_', $user->name) . '_' . $verToken . '.pdf';
 
         // Tampilkan inline di browser; ganti ke Destination::DOWNLOAD bila ingin langsung terunduh
         return response(
