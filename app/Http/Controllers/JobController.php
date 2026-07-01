@@ -30,11 +30,14 @@ class JobController extends Controller
     {
         $user = auth()->user();
         $minat   = false;
+        $minatNote = null;
         $minatCount = $job->applications()->count();
         if ($user->role === 'student') {
-            $minat = JobApplication::where('user_id',$user->id)->where('job_id',$job->id)->exists();
+            $app = JobApplication::where('user_id',$user->id)->where('job_id',$job->id)->first();
+            $minat = (bool) $app;
+            $minatNote = $app?->note;
         }
-        return view('job_detail', compact('job','minat','minatCount'));
+        return view('job_detail', compact('job','minat','minatCount','minatNote'));
     }
 
     public function create()
@@ -50,15 +53,16 @@ class JobController extends Controller
     public function store(Request $r)
     {
         $data = $r->validate([
-            'title'       => 'required',
-            'company'     => 'required',
-            'location'    => 'nullable',
-            'salary'      => 'nullable',
-            'type'        => 'nullable',
-            'description' => 'required',
-            'image'       => 'nullable|image|max:2048',
-            'jurusan_id'  => 'nullable|exists:jurusan,id',
-            'contact'     => 'nullable|max:255',
+            'title'          => 'required',
+            'company'        => 'required',
+            'location'       => 'nullable',
+            'salary'         => 'nullable',
+            'type'           => 'nullable',
+            'description'    => 'required',
+            'image'          => 'nullable|image|max:2048',
+            'jurusan_id'     => 'nullable|exists:jurusan,id',
+            'contact'        => 'nullable|max:255',
+            'experience_level' => 'nullable|in:fresh,exp,1,3,5',
         ],
         [
             'title.required' => 'Judul lowongan wajib diisi.',
@@ -104,15 +108,16 @@ class JobController extends Controller
             return back()->with('error','Kamu hanya bisa mengedit lowongan yang kamu buat sendiri.');
         }
         $data = $r->validate([
-            'title'       => 'required',
-            'company'     => 'required',
-            'location'    => 'nullable',
-            'salary'      => 'nullable',
-            'type'        => 'nullable',
-            'description' => 'required',
-            'image'       => 'nullable|image|max:2048',
-            'jurusan_id'  => 'nullable|exists:jurusan,id',
-            'contact'     => 'nullable|max:255',
+            'title'          => 'required',
+            'company'        => 'required',
+            'location'       => 'nullable',
+            'salary'         => 'nullable',
+            'type'           => 'nullable',
+            'description'    => 'required',
+            'image'          => 'nullable|image|max:2048',
+            'jurusan_id'     => 'nullable|exists:jurusan,id',
+            'contact'        => 'nullable|max:255',
+            'experience_level' => 'nullable|in:fresh,exp,1,3,5',
         ],
         [
             'title.required' => 'Judul lowongan wajib diisi.',
@@ -147,14 +152,25 @@ class JobController extends Controller
         $user = auth()->user();
         if ($user->role !== 'student') abort(403);
 
+        // Alasan tertarik WAJIB (minimal 15 karakter)
+        $validated = request()->validate([
+            'note' => 'required|string|min:15|max:500',
+        ], [
+            'note.required' => 'Tulis dulu alasan kamu tertarik ya.',
+            'note.min'      => 'Alasan minimal 15 karakter.',
+            'note.max'      => 'Alasan maksimal 500 karakter.',
+        ]);
+
         $exists = JobApplication::where('user_id',$user->id)->where('job_id',$id)->exists();
         if ($exists) return back()->with('info','Kamu sudah menyatakan minat pada lowongan ini.');
 
         $job = Job::find($id);
+
         JobApplication::create([
-            'user_id' => $user->id,
-            'job_id'  => $id,
-            'status'  => 'pending',
+            'user_id'   => $user->id,
+            'job_id'    => $id,
+            'status'    => 'pending',
+            'note'      => trim($validated['note']),
         ]);
 
         // Notif ke poster lowongan (bukan diri sendiri)
@@ -167,7 +183,7 @@ class JobController extends Controller
             ]);
         }
 
-        return back()->with('success','Minat berhasil dicatat! Pembuat lowongan akan melihat namamu.');
+        return back()->with('success','Minat dicatat! Kontak perusahaan kini tampil di bawah.');
     }
 
     public function batalMinat($id)

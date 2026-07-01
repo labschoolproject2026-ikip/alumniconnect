@@ -71,12 +71,29 @@
             @if($job->type)
                 <span class="bdg bdg-g">{{ $job->type }}</span>
             @endif
+            <span class="bdg" style="background:#EFF6FF;color:#1D4ED8"><i class="fa-solid fa-briefcase" style="font-size:9px"></i> {{ $job->experienceLabel() }}</span>
             @if($job->source === 'alumni')
                 <span class="bdg" style="background:#F5F3FF;color:#7C3AED">
                     <i class="fa-solid fa-user-graduate" style="font-size:9px"></i> Dibagikan Alumni
                 </span>
             @endif
         </div>
+
+        {{-- Penanda kecocokan dengan profil (untuk siswa/alumni, bukan pemilik) --}}
+        @if($isStudent && !$isOwner)
+            @php $m = $job->evaluateMatch($user); @endphp
+            @if($m['cocok'])
+            <div style="display:flex;align-items:center;gap:10px;background:#DCFCE7;border:1px solid #6EE7B7;border-radius:10px;padding:12px 14px;margin-bottom:18px">
+                <i class="fa-solid fa-circle-check" style="color:#047857;font-size:16px"></i>
+                <div style="font-size:12px;font-weight:700;color:#065F46">Cocok dengan profilmu <span style="font-weight:500;color:#047857">— pengalamanmu memenuhi syarat lowongan ini.</span></div>
+            </div>
+            @else
+            <div style="display:flex;align-items:center;gap:10px;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:12px 14px;margin-bottom:18px">
+                <i class="fa-solid fa-circle-info" style="color:#B91C1C;font-size:16px"></i>
+                <div style="font-size:12px;color:#7F1D1D"><strong>{{ $m['reason'] }}.</strong> Kamu tetap boleh menyatakan minat — ini hanya penanda, bukan larangan.</div>
+            </div>
+            @endif
+        @endif
 
         {{-- Deskripsi --}}
         <div style="margin-bottom:22px">
@@ -86,82 +103,98 @@
             <div style="font-size:13px;color:#334155;line-height:1.85;white-space:pre-line">{{ $job->description }}</div>
         </div>
 
-        {{-- Cara Melamar --}}
+        @php $bolehLihatKontak = $canManage || ($isStudent && $minat); @endphp
+
+        {{-- Cara Melamar / Ajukan Minat --}}
         <div style="background:linear-gradient(135deg,#EFF6FF,#F0FDF4);border-radius:12px;padding:18px;margin-bottom:{{ $canManage ? '18px' : '0' }}">
             <div style="font-size:14px;font-weight:800;color:#0F172A;margin-bottom:14px;display:flex;align-items:center;gap:8px">
                 <i class="fa-solid fa-paper-plane" style="color:#2563EB"></i> Cara Melamar
             </div>
 
-            @if($job->contact)
-            {{-- Kontak perusahaan --}}
-            <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:12px 14px;background:#fff;border-radius:10px;border:1px solid #E2E8F0">
-                <div style="width:36px;height:36px;background:#EFF6FF;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
-                    <i class="fa-solid fa-envelope" style="color:#2563EB;font-size:14px"></i>
+            @if($bolehLihatKontak)
+                {{-- Kontak tampil: pengelola, atau siswa yang sudah ajukan minat --}}
+                @if($job->contact)
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:12px 14px;background:#fff;border-radius:10px;border:1px solid #E2E8F0">
+                    <div style="width:36px;height:36px;background:#EFF6FF;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                        <i class="fa-solid fa-envelope" style="color:#2563EB;font-size:14px"></i>
+                    </div>
+                    <div>
+                        <div style="font-size:10px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Kontak Perusahaan</div>
+                        <div style="font-size:13px;font-weight:700;color:#0F172A">{{ $job->contact }}</div>
+                    </div>
                 </div>
-                <div>
-                    <div style="font-size:10px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Kontak Perusahaan</div>
-                    <div style="font-size:13px;font-weight:700;color:#0F172A">{{ $job->contact }}</div>
+                @endif
+                <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#fff;border-radius:10px;border:1px solid #E2E8F0">
+                    <div style="width:36px;height:36px;background:#FFFBEB;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                        <i class="fa-solid fa-circle-info" style="color:#F59E0B;font-size:14px"></i>
+                    </div>
+                    <div style="font-size:12px;color:#334155;line-height:1.7;margin-top:2px">
+                        @if($job->contact)
+                            Hubungi perusahaan melalui kontak di atas untuk mengirimkan lamaranmu.
+                            Siapkan <strong>CV terbaru</strong> dan <strong>portofolio</strong> jika diperlukan.
+                        @else
+                            Cek deskripsi pekerjaan di atas untuk informasi cara melamar.
+                            Siapkan <strong>CV terbaru</strong> dan <strong>portofolio</strong> jika diperlukan.
+                        @endif
+                    </div>
                 </div>
-            </div>
-            @endif
 
-            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#fff;border-radius:10px;border:1px solid #E2E8F0">
-                <div style="width:36px;height:36px;background:#FFFBEB;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
-                    <i class="fa-solid fa-circle-info" style="color:#F59E0B;font-size:14px"></i>
+            @elseif($isStudent && !$isOwner)
+                {{-- Belum ajukan minat: kontak terkunci + form ajukan minat --}}
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 14px;background:#fff;border-radius:10px;border:1px dashed #CBD5E1">
+                    <div style="width:36px;height:36px;background:#F1F5F9;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                        <i class="fa-solid fa-lock" style="color:#94A3B8;font-size:14px"></i>
+                    </div>
+                    <div style="font-size:12px;color:#475569;line-height:1.6">
+                        <strong>Kontak perusahaan masih terkunci.</strong><br>
+                        Ajukan minat dulu untuk melihat kontak dan cara melamar.
+                    </div>
                 </div>
-                <div style="font-size:12px;color:#334155;line-height:1.7;margin-top:2px">
-                    @if($job->contact)
-                        Hubungi perusahaan melalui kontak di atas untuk mengirimkan lamaranmu.
-                        Siapkan <strong>CV terbaru</strong> dan <strong>portofolio</strong> jika diperlukan.
-                    @else
-                        Cek deskripsi pekerjaan di atas untuk informasi cara melamar.
-                        Siapkan <strong>CV terbaru</strong> dan <strong>portofolio</strong> jika diperlukan.
-                    @endif
-                </div>
-            </div>
+                <form method="POST" action="/jobs/{{ $job->id }}/minat">
+                    @csrf
+                    @error('note')
+                        <div style="background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:11px;padding:8px 10px;border-radius:8px;margin-bottom:10px">{{ $message }}</div>
+                    @enderror
+                    <label class="lbl">Alasan kamu tertarik <span style="color:#EF4444">*</span></label>
+                    <textarea class="inp" name="note" rows="3" required minlength="15" style="resize:vertical" placeholder="Mis. sesuai jurusan saya, ingin belajar bidang ini, punya pengalaman relevan...">{{ old('note') }}</textarea>
+                    <div style="font-size:11px;color:#94A3B8;margin:6px 0 12px">
+                        Minimal 15 karakter. @if($minatCount > 0){{ $minatCount }} orang sudah berminat. @endif Data profilmu otomatis terlampir untuk pembagi.
+                    </div>
+                    <button type="submit" class="btn-primary" style="width:100%;justify-content:center;padding:11px;font-size:13px">
+                        <i class="fa-regular fa-paper-plane"></i> Ajukan Minat &amp; Lihat Kontak
+                    </button>
+                </form>
+
+            @else
+                <div style="font-size:12px;color:#334155;line-height:1.7">Cek deskripsi pekerjaan di atas untuk informasi cara melamar.</div>
+            @endif
         </div>
 
-        {{-- Tombol Minat untuk siswa (bukan owner) --}}
-        @if($isStudent && !$isOwner)
+        {{-- Status minat (setelah ajukan minat) + batalkan --}}
+        @if($isStudent && !$isOwner && $minat)
         <div style="padding-top:16px;border-top:1px solid #F1F5F9;margin-top:4px">
-            @if($minat)
-                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-                    <div style="display:flex;align-items:center;gap:10px">
-                        <div style="width:36px;height:36px;background:#ECFDF5;border-radius:9px;display:flex;align-items:center;justify-content:center">
-                            <i class="fa-solid fa-heart" style="color:#10B981;font-size:16px"></i>
-                        </div>
-                        <div>
-                            <div style="font-size:13px;font-weight:700;color:#065F46">Kamu sudah menyatakan minat</div>
-                            <div style="font-size:11px;color:#94A3B8">Pembuat lowongan dapat melihat namamu di daftar peminat</div>
-                        </div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                <div style="display:flex;align-items:flex-start;gap:10px">
+                    <div style="width:36px;height:36px;background:#ECFDF5;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                        <i class="fa-solid fa-circle-check" style="color:#10B981;font-size:16px"></i>
                     </div>
-                    <form method="POST" action="/jobs/{{ $job->id }}/minat" id="batalMinatForm" onsubmit="event.preventDefault();var _f=this;showConfirm({type:'warning',title:'Batalkan Minat',message:'Nama kamu akan dihapus dari daftar peminat lowongan ini.',confirmText:'Ya, Batalkan',callback:function(){_f.submit()}})">
-                        @csrf @method('DELETE')
-                        <button type="submit" style="background:#FEE2E2;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;color:#991B1B;cursor:pointer;font-family:inherit">
-                            <i class="fa-solid fa-heart-crack"></i> Batalkan Minat
-                        </button>
-                    </form>
-                </div>
-            @else
-                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
                     <div>
-                        <div style="font-size:13px;font-weight:700;color:#0F172A">Tertarik dengan lowongan ini?</div>
-                        <div style="font-size:11px;color:#94A3B8">
-                            @if($minatCount > 0)
-                                {{ $minatCount }} orang lainnya juga berminat
-                            @else
-                                Jadilah yang pertama menyatakan minat
-                            @endif
-                        </div>
+                        <div style="font-size:13px;font-weight:700;color:#065F46">Kamu sudah mengajukan minat</div>
+                        <div style="font-size:11px;color:#94A3B8">Pembagi lowongan dapat melihat namamu di daftar peminat.</div>
+                        @if($minatNote)
+                            <div style="font-size:11px;color:#475569;margin-top:6px;padding:8px 10px;background:#F8FAFC;border-radius:8px;border:1px solid #E2E8F0">
+                                <span style="color:#94A3B8">Alasanmu:</span> {{ $minatNote }}
+                            </div>
+                        @endif
                     </div>
-                    <form method="POST" action="/jobs/{{ $job->id }}/minat">
-                        @csrf
-                        <button type="submit" class="btn-primary" style="padding:10px 22px;font-size:13px">
-                            <i class="fa-regular fa-heart"></i> Saya Minat
-                        </button>
-                    </form>
                 </div>
-            @endif
+                <form method="POST" action="/jobs/{{ $job->id }}/minat" id="batalMinatForm" onsubmit="event.preventDefault();var _f=this;showConfirm({type:'warning',title:'Batalkan Minat',message:'Nama kamu akan dihapus dari daftar peminat lowongan ini.',confirmText:'Ya, Batalkan',callback:function(){_f.submit()}})">
+                    @csrf @method('DELETE')
+                    <button type="submit" style="background:#FEE2E2;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;color:#991B1B;cursor:pointer;font-family:inherit">
+                        <i class="fa-solid fa-heart-crack"></i> Batalkan Minat
+                    </button>
+                </form>
+            </div>
         </div>
         @endif
 

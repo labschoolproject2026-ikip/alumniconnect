@@ -53,6 +53,7 @@
                 <div class="fr"><label class="lbl">Estimasi Gaji</label><input class="inp" name="salary" placeholder="Contoh: 3-5 juta / Negosiasi"></div>
                 <div class="fr"><label class="lbl">Kontak / Email Perusahaan</label><input class="inp" name="contact" placeholder="hrd@perusahaan.com / 08xxx"></div>
                 <div class="fr"><label class="lbl">Jurusan</label><select class="inp" name="jurusan_id"><option value="">Semua</option>@foreach(\App\Models\Jurusan::all() as $j)<option value="{{ $j->id }}">{{ $j->name }}</option>@endforeach</select></div>
+                <div class="fr"><label class="lbl">Syarat Pengalaman</label><select class="inp" name="experience_level"><option value="fresh">Fresh graduate</option><option value="exp">Berpengalaman (tanpa minimal tahun)</option><option value="1">Minimal 1 tahun</option><option value="3">Minimal 3 tahun</option><option value="5">Minimal 5 tahun</option></select></div>
             </div>
             <div class="fr"><label class="lbl">Deskripsi & Cara Melamar *</label><textarea class="inp" name="description" rows="3" required style="resize:vertical" placeholder="Tulis kualifikasi, cara melamar, link pendaftaran..."></textarea></div>
             <button type="submit" class="btn-primary" style="font-size:12px"><i class="fa-solid fa-paper-plane"></i> Bagikan</button>
@@ -109,9 +110,18 @@
             <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
                 @if($job->jurusan)<span class="bdg bdg-dkv"><i class="fa-solid fa-graduation-cap" style="font-size:9px"></i> {{ $job->jurusan->name }}</span>@endif
                 @if($job->type)<span class="bdg bdg-g">{{ $job->type }}</span>@endif
+                <span class="bdg" style="background:#EFF6FF;color:#1D4ED8"><i class="fa-solid fa-briefcase" style="font-size:9px"></i> {{ $job->experienceLabel() }}</span>
                 @if($job->salary)<span class="bdg" style="background:#ECFDF5;color:#065F46">Rp {{ $job->salary }}</span>@endif
                 @if($job->source==='alumni')<span class="bdg" style="background:#F5F3FF;color:#7C3AED"><i class="fa-solid fa-user-graduate" style="font-size:9px"></i> Alumni Share</span>@endif
                 @if($job->minat_count > 0)<span class="bdg" style="background:#FEF3C7;color:#92400E"><i class="fa-solid fa-heart" style="font-size:9px"></i> {{ $job->minat_count }} berminat</span>@endif
+                @if($isStudent && !$isOwner)
+                    @php $m = $job->evaluateMatch($user); @endphp
+                    @if($m['cocok'])
+                        <span class="bdg" style="background:#DCFCE7;color:#047857"><i class="fa-solid fa-circle-check" style="font-size:9px"></i> Cocok dengan profilmu</span>
+                    @else
+                        <span class="bdg" style="background:#FEF2F2;color:#B91C1C"><i class="fa-solid fa-circle-exclamation" style="font-size:9px"></i> Kurang sesuai</span>
+                    @endif
+                @endif
             </div>
             <div style="font-size:12px;color:#64748B;margin-top:8px;line-height:1.6;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">
                 {{ $job->description }}
@@ -127,19 +137,13 @@
             @if($isStudent && !$isOwner)
                 @php $sudahMinat = in_array($job->id, $userMinatIds); @endphp
                 @if($sudahMinat)
-                    <form method="POST" action="/jobs/{{ $job->id }}/minat" onsubmit="event.preventDefault();var _f=this;showConfirm({type:'warning',title:'Batalkan Minat',message:'Nama kamu akan dihapus dari daftar peminat lowongan ini.',confirmText:'Ya, Batalkan',callback:function(){_f.submit()}})">
-                        @csrf @method('DELETE')
-                        <button type="submit" style="background:#D1FAE5;border:1px solid #6EE7B7;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;color:#065F46;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px">
-                            <i class="fa-solid fa-heart" style="color:#10B981"></i> Berminat
-                        </button>
-                    </form>
+                    <span style="background:#D1FAE5;border:1px solid #6EE7B7;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;color:#065F46;display:flex;align-items:center;gap:5px">
+                        <i class="fa-solid fa-circle-check" style="color:#10B981"></i> Sudah Diajukan
+                    </span>
                 @else
-                    <form method="POST" action="/jobs/{{ $job->id }}/minat">
-                        @csrf
-                        <button type="submit" style="background:#fff;border:1.5px solid #E2E8F0;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;color:#334155;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px">
-                            <i class="fa-regular fa-heart"></i> Minat
-                        </button>
-                    </form>
+                    <a href="/jobs/{{ $job->id }}" class="btn-primary" style="padding:7px 14px;font-size:12px;display:flex;align-items:center;gap:5px">
+                        <i class="fa-regular fa-paper-plane"></i> Ajukan Minat
+                    </a>
                 @endif
             @endif
             @if($editUrl)

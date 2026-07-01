@@ -22,15 +22,16 @@ class AlumniJobController extends Controller
     {
         $user = $this->checkAlumni();
         $data = $r->validate([
-            'title'       => 'required|max:255',
-            'company'     => 'required|max:255',
-            'location'    => 'nullable|max:255',
-            'salary'      => 'nullable|max:100',
-            'type'        => 'nullable|in:Magang,Full-time,Part-time,Freelance',
-            'description' => 'required',
-            'image'       => 'nullable|image|max:2048',
-            'jurusan_id'  => 'nullable|exists:jurusan,id',
-            'contact'     => 'nullable|max:255',
+            'title'          => 'required|max:255',
+            'company'        => 'required|max:255',
+            'location'       => 'nullable|max:255',
+            'salary'         => 'nullable|max:100',
+            'type'           => 'nullable|in:Magang,Full-time,Part-time,Freelance',
+            'description'    => 'required',
+            'image'          => 'nullable|image|max:2048',
+            'jurusan_id'     => 'nullable|exists:jurusan,id',
+            'contact'        => 'nullable|max:255',
+            'experience_level' => 'nullable|in:fresh,exp,1,3,5',
         ]);
         if ($r->hasFile('image')) {
             $data['image'] = $r->file('image')->store('jobs','public');
@@ -65,15 +66,16 @@ class AlumniJobController extends Controller
         $user = $this->checkAlumni();
         if ($job->posted_by !== $user->id) abort(403);
         $data = $r->validate([
-            'title'       => 'required|max:255',
-            'company'     => 'required|max:255',
-            'location'    => 'nullable|max:255',
-            'salary'      => 'nullable|max:100',
-            'type'        => 'nullable|in:Magang,Full-time,Part-time,Freelance',
-            'description' => 'required',
-            'image'       => 'nullable|image|max:2048',
-            'jurusan_id'  => 'nullable|exists:jurusan,id',
-            'contact'     => 'nullable|max:255',
+            'title'          => 'required|max:255',
+            'company'        => 'required|max:255',
+            'location'       => 'nullable|max:255',
+            'salary'         => 'nullable|max:100',
+            'type'           => 'nullable|in:Magang,Full-time,Part-time,Freelance',
+            'description'    => 'required',
+            'image'          => 'nullable|image|max:2048',
+            'jurusan_id'     => 'nullable|exists:jurusan,id',
+            'contact'        => 'nullable|max:255',
+            'experience_level' => 'nullable|in:fresh,exp,1,3,5',
         ]);
         if ($r->hasFile('image')) {
             if ($job->image) Storage::disk('public')->delete($job->image);

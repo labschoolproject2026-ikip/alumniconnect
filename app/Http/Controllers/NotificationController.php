@@ -24,14 +24,22 @@ class NotificationController extends Controller
             ->take(15)
             ->get(['id', 'title', 'message', 'created_at']);
 
+        $count = $user->notifications()->where('is_read', false)->count();
+
+        $items = $unread->map(fn ($n) => [
+            'id'      => $n->id,
+            'title'   => $n->title,
+            'message' => $n->message,
+            'time'    => optional($n->created_at)->diffForHumans(),
+        ])->values();
+
         return response()->json([
-            'count' => $user->notifications()->where('is_read', false)->count(),
-            'items' => $unread->map(fn ($n) => [
-                'id'      => $n->id,
-                'title'   => $n->title,
-                'message' => $n->message,
-                'time'    => optional($n->created_at)->diffForHumans(),
-            ])->values(),
+            // key untuk toast baru
+            'unread_count'  => $count,
+            'notifications' => $items,
+            // alias lama (kompatibilitas dengan kode sebelumnya)
+            'count'         => $count,
+            'items'         => $items,
         ]);
     }
 

@@ -64,6 +64,18 @@
                 </select>
             </div>
 
+            <div class="fr"><label class="lbl">Syarat Pengalaman</label>
+                @php $lvl = (string) old('experience_level', $job->experience_level ?? 'fresh'); @endphp
+                <select class="inp" name="experience_level">
+                    <option value="fresh" {{ $lvl==='fresh'?'selected':'' }}>Fresh graduate</option>
+                    <option value="exp" {{ $lvl==='exp'?'selected':'' }}>Berpengalaman (tanpa minimal tahun)</option>
+                    <option value="1" {{ $lvl==='1'?'selected':'' }}>Minimal 1 tahun</option>
+                    <option value="3" {{ $lvl==='3'?'selected':'' }}>Minimal 3 tahun</option>
+                    <option value="5" {{ $lvl==='5'?'selected':'' }}>Minimal 5 tahun</option>
+                </select>
+                <div style="font-size:10px;color:#94A3B8;margin-top:4px">Dipakai sistem untuk menandai kecocokan lowongan dengan profil pelamar.</div>
+            </div>
+
             <div class="fr"><label class="lbl">Deskripsi & Kualifikasi *</label>
                 <textarea class="inp" name="description" rows="5" required style="resize:vertical"
                     placeholder="Tulis deskripsi pekerjaan, kualifikasi yang dibutuhkan...">{{ old('description',$job->description??'') }}</textarea>

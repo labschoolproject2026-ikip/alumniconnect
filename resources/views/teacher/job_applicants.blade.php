@@ -67,6 +67,11 @@
                 </span>
             @endif
         </div>
+        @if($app->note)
+            <div style="font-size:11px;color:#475569;margin-top:6px;padding:7px 10px;background:#F8FAFC;border-radius:8px;border:1px solid #E2E8F0">
+                <i class="fa-solid fa-quote-left" style="font-size:9px;color:#94A3B8"></i> {{ $app->note }}
+            </div>
+        @endif
     </div>
 
     {{-- Status & waktu --}}
