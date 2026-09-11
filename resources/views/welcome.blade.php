@@ -107,8 +107,8 @@
         </div>
         <div style="background:#F0FFF4;border-radius:16px;padding:26px">
             <div style="width:48px;height:48px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:16px">📢</div>
-            <div style="font-size:15px;font-weight:800;margin-bottom:8px">Berita dan Galeri</div>
-            <div style="font-size:12px;color:#334155;line-height:1.7">Update terbaru dari sekolah dan galeri kenangan kegiatan alumni.</div>
+            <div style="font-size:15px;font-weight:800;margin-bottom:8px">Berita</div>
+            <div style="font-size:12px;color:#334155;line-height:1.7">Update terbaru dari sekolah.</div>
         </div>
     </div>
 </div>
