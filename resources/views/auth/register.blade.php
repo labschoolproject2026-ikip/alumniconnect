@@ -27,7 +27,7 @@
             @if($errors->any())
                 <div style="background:#FEE2E2;border:1px solid #FCA5A5;border-radius:9px;padding:10px 14px;font-size:12px;color:#991B1B;font-weight:600;margin-bottom:16px">{{ $errors->first() }}</div>
             @endif
-            <form method="POST" action="/register">
+            <form method="POST" action="/register" id="registerForm">
                 @csrf
                 <div style="margin-bottom:13px">
                     <label style="display:block;font-size:11px;font-weight:700;color:#334155;margin-bottom:5px;text-transform:uppercase;letter-spacing:.03em">Nama Lengkap</label>
@@ -98,7 +98,7 @@
                         </select>
                     </div>
                 </div>
-                <button type="submit" style="width:100%;background:#2563EB;color:#fff;border:none;border-radius:11px;padding:12px;font-size:14px;font-weight:700;cursor:pointer">Daftar Sekarang →</button>
+                <button type="submit" id="btnRegister" style="width:100%;background:#2563EB;color:#fff;border:none;border-radius:11px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .2s">Daftar Sekarang →</button>
             </form>
         </div>
         <div style="text-align:center;margin-top:14px;font-size:12px;color:#94A3B8">Sudah punya akun? <a href="/login" style="color:#2563EB;font-weight:700;text-decoration:none">Masuk</a></div>
@@ -138,6 +138,46 @@ function togglePass(inputId, iconId) {
         icon.style.color = '#94A3B8';
     }
 }
+</script>
+<script>
+(function() {
+    const form = document.getElementById('registerForm');
+    const btn = document.getElementById('btnRegister');
+    if (!form || !btn) return;
+    let isSubmitting = false;
+    const originalHTML = btn.innerHTML;
+    form.addEventListener('submit', function(e) {
+        if (isSubmitting) {
+            e.preventDefault();
+            return;
+        }
+        // Validasi HTML5: jangan disable jika form tidak valid
+        if (!form.checkValidity()) return;
+        isSubmitting = true;
+        btn.disabled = true;
+        btn.style.opacity = '0.7';
+        btn.style.cursor = 'not-allowed';
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="font-size:14px"></i> Memproses...';
+        // Safety: re-enable setelah 10 detik jika tidak redirect (misal error jaringan)
+        setTimeout(() => {
+            if (isSubmitting) {
+                isSubmitting = false;
+                btn.disabled = false;
+                btn.style.opacity = '1';
+                btn.style.cursor = 'pointer';
+                btn.innerHTML = originalHTML;
+            }
+        }, 10000);
+    });
+    // Handle back-forward cache: reset button saat user kembali
+    window.addEventListener('pageshow', function() {
+        isSubmitting = false;
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.style.cursor = 'pointer';
+        btn.innerHTML = originalHTML;
+    });
+})();
 </script>
 </body>
 </html>

@@ -10,12 +10,15 @@ use App\Models\Notification;
 use App\Mail\UserBaruMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Database\QueryException;
 
 class AuthController extends Controller
 {
@@ -117,15 +120,38 @@ class AuthController extends Controller
             'class_id.exists'      => 'Kelas tidak ditemukan untuk jurusan dan angkatan yang dipilih.',
         ]);
 
-        $user = User::create([
-            'name'                => $data['name'],
-            'email'               => $data['email'],
-            'password'            => Hash::make($data['password']),
-            'class_id'            => $data['class_id'],
-            'role'                => 'student',
-            'verification_status' => 'approved', // langsung approved
-            'student_status'      => 'active',
-        ]);
+        // Cegah double submit race condition: lock per email selama 10 detik
+        $lockKey = 'register:'.strtolower($data['email']);
+        $lock = Cache::lock($lockKey, 10);
+        if (! $lock->get()) {
+            return back()
+                ->withErrors(['email' => 'Permintaan pendaftaran sedang diproses, silakan tunggu beberapa detik.'])
+                ->withInput();
+        }
+
+        try {
+            $user = DB::transaction(function () use ($data) {
+                return User::create([
+                    'name'                => $data['name'],
+                    'email'               => $data['email'],
+                    'password'            => Hash::make($data['password']),
+                    'class_id'            => $data['class_id'],
+                    'role'                => 'student',
+                    'verification_status' => 'approved',
+                    'student_status'      => 'active',
+                ]);
+            });
+        } catch (QueryException $e) {
+            // Duplicate entry (race condition lolos validasi)
+            if ($e->getCode() === '23000' || str_contains($e->getMessage(), 'Duplicate entry') || str_contains($e->getMessage(), 'UNIQUE constraint')) {
+                return back()
+                    ->withErrors(['email' => 'Email ini sudah terdaftar. Gunakan email lain atau langsung login.'])
+                    ->withInput();
+            }
+            throw $e;
+        } finally {
+            $lock->release();
+        }
 
         try {
             event(new Registered($user));
@@ -134,7 +160,7 @@ class AuthController extends Controller
             return back()->withErrors(['email' => 'Gagal kirim email verifikasi, coba lagi.']);
         }
 
-        // Notifikasi web + email ke semua admin dan guru
+        // Notifikasi web + email ke semua admin dan guru (queue agar tidak block & tidak dobel jika rollback)
         $this->notifikasiUserBaru($user);
 
         return redirect('/login')->with(
@@ -154,15 +180,16 @@ class AuthController extends Controller
                 'message' => $newUser->name . ' baru saja mendaftar sebagai siswa.',
                 'is_read' => false,
             ]);
-            // Email notifikasi
+            // Email notifikasi via queue (after commit, tidak block request & cegah dobel kirim)
             try {
-                Mail::to($ag->email)->send(new UserBaruMail(
+                Mail::to($ag->email)->queue(new UserBaruMail(
                     namaBaru:  $newUser->name,
                     emailBaru: $newUser->email,
                     role:      $newUser->role,
                 ));
             } catch (\Exception $e) {
-                // Email gagal tidak mengganggu flow
+                // Queue gagal tidak mengganggu flow; fallback ke log
+                \Illuminate\Support\Facades\Log::warning('Gagal queue UserBaruMail: '.$e->getMessage(), ['email' => $ag->email]);
             }
         }
     }
