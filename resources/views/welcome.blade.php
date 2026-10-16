@@ -76,10 +76,10 @@
     </div>
     {{-- Stats --}}
     <div id="stats-row" style="display:flex;justify-content:center;border-top:1px solid #E2E8F0;padding-top:48px;max-width:640px;margin:0 auto;flex-wrap:wrap">
-        <div style="flex:1;text-align:center"><div style="font-size:34px;font-weight:800;color:#0F2744">1,248+</div><div style="font-size:12px;color:#94A3B8;margin-top:5px">Alumni Terdaftar</div></div>
-        <div style="flex:1;text-align:center;border-left:1px solid #E2E8F0"><div style="font-size:34px;font-weight:800;color:#0F2744">450+</div><div style="font-size:12px;color:#94A3B8;margin-top:5px">Lowongan Kerja</div></div>
-        <div style="flex:1;text-align:center;border-left:1px solid #E2E8F0"><div style="font-size:34px;font-weight:800;color:#0F2744">320+</div><div style="font-size:12px;color:#94A3B8;margin-top:5px">Thread Forum</div></div>
-        <div style="flex:1;text-align:center;border-left:1px solid #E2E8F0"><div style="font-size:34px;font-weight:800;color:#0F2744">85+</div><div style="font-size:12px;color:#94A3B8;margin-top:5px">Partner Perusahaan</div></div>
+        <div style="flex:1;text-align:center"><div style="font-size:34px;font-weight:800;color:#0F2744">{{ number_format($stats['alumni'], 0, ',', '.') }}</div><div style="font-size:12px;color:#94A3B8;margin-top:5px">Alumni Terdaftar</div></div>
+        <div style="flex:1;text-align:center;border-left:1px solid #E2E8F0"><div style="font-size:34px;font-weight:800;color:#0F2744">{{ number_format($stats['jobs'], 0, ',', '.') }}</div><div style="font-size:12px;color:#94A3B8;margin-top:5px">Lowongan Kerja</div></div>
+        <div style="flex:1;text-align:center;border-left:1px solid #E2E8F0"><div style="font-size:34px;font-weight:800;color:#0F2744">{{ number_format($stats['forums'], 0, ',', '.') }}</div><div style="font-size:12px;color:#94A3B8;margin-top:5px">Thread Forum</div></div>
+        <div style="flex:1;text-align:center;border-left:1px solid #E2E8F0"><div style="font-size:34px;font-weight:800;color:#0F2744">{{ number_format($stats['partners'], 0, ',', '.') }}</div><div style="font-size:12px;color:#94A3B8;margin-top:5px">Partner Perusahaan</div></div>
     </div>
 </div>
 
@@ -115,7 +115,14 @@
 
 {{-- CTA --}}
 <div style="background:#0F2744;padding:52px 40px;text-align:center">
-    <div style="font-size:28px;font-weight:800;color:#fff;margin-bottom:12px">Siap bergabung bersama 1,248+ alumni?</div>
+    <div style="font-size:28px;font-weight:800;color:#fff;margin-bottom:12px">
+        {{-- Fallback teks jika belum ada alumni, agar tidak tampil "bersama 0 alumni" --}}
+        @if ($stats['alumni'] > 0)
+            Siap bergabung bersama {{ number_format($stats['alumni'], 0, ',', '.') }} alumni?
+        @else
+            Siap bergabung bersama komunitas alumni?
+        @endif
+    </div>
     <p style="font-size:14px;color:rgba(255,255,255,.65);margin-bottom:28px;max-width:440px;margin-left:auto;margin-right:auto;line-height:1.7">Daftarkan dirimu dan mulai terhubung dengan komunitas alumni SMK Labschool Unesa 1.</p>
     <a href="/register" style="background:#2563EB;color:#fff;border:none;border-radius:11px;padding:12px 28px;font-size:14px;font-weight:700;text-decoration:none">Daftar Sekarang</a>
 </div>
