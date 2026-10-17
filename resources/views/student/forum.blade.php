@@ -17,6 +17,7 @@
             <a href="/forum/{{ $forum->id }}" style="font-size:13px;font-weight:700;margin-bottom:3px;display:block;color:#0F172A;text-decoration:none">{{ $forum->title }}</a>
             <div style="font-size:12px;color:#94A3B8;line-height:1.5">{{ Str::limit($forum->content,100) }}</div>
             <div style="margin-top:8px;display:flex;align-items:center;gap:10px">
+                <span style="font-size:11px;color:#64748B;font-weight:600">{{ $forum->user->name }}@include('student._forum_role_badge', ['u' => $forum->user])</span>
                 <span style="font-size:11px;color:#94A3B8">{{ $forum->created_at->diffForHumans() }}</span>
                 <span class="bdg bdg-gr">💬 {{ $forum->comments_count }}</span>
                 @if($forum->jurusan)<span class="bdg bdg-dkv">{{ $forum->jurusan->name }}</span>@endif

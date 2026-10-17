@@ -71,6 +71,20 @@ Route::middleware(['auth'])->group(function () {
     });
 });
 
+// ══ FORUM – siswa, alumni, guru & admin ══
+// Guru & admin berperan sebagai moderator (hak hapus diatur di ForumController & model Forum).
+Route::middleware(['auth','flow','role:student,teacher,admin'])->group(function () {
+    Route::get('/forum',                                        [\App\Http\Controllers\Student\ForumController::class,'index'])->name('forum.index');
+    Route::get('/forum/create',                                 [\App\Http\Controllers\Student\ForumController::class,'create'])->name('forum.create');
+    Route::post('/forum',                                       [\App\Http\Controllers\Student\ForumController::class,'store'])->name('forum.store');
+    Route::get('/forum/{forum}',                                [\App\Http\Controllers\Student\ForumController::class,'show'])->name('forum.show');
+    Route::delete('/forum/{forum}',                             [\App\Http\Controllers\Student\ForumController::class,'destroy'])->name('forum.destroy');
+    Route::post('/forum/{id}/comment',                          [\App\Http\Controllers\Student\ForumController::class,'comment'])->name('forum.comment');
+    Route::get('/forum/{forum}/comment/{comment}/edit',         [\App\Http\Controllers\Student\ForumController::class,'editComment'])->name('forum.comment.edit');
+    Route::patch('/forum/{forum}/comment/{comment}',            [\App\Http\Controllers\Student\ForumController::class,'updateComment'])->name('forum.comment.update');
+    Route::delete('/forum/{forum}/comment/{comment}',           [\App\Http\Controllers\Student\ForumController::class,'destroyComment'])->name('forum.comment.destroy');
+});
+
 // ══ STUDENT – harus approved & profile lengkap ══
 Route::middleware(['auth','flow','role:student'])->group(function () {
 
@@ -83,15 +97,6 @@ Route::middleware(['auth','flow','role:student'])->group(function () {
     Route::post('/jobs/{id}/minat',   [\App\Http\Controllers\JobController::class,'minat'])->name('jobs.minat');
     Route::delete('/jobs/{id}/minat', [\App\Http\Controllers\JobController::class,'batalMinat'])->name('jobs.minat.batal');
 
-    Route::get('/forum',                                        [\App\Http\Controllers\Student\ForumController::class,'index'])->name('forum.index');
-    Route::get('/forum/create',                                 [\App\Http\Controllers\Student\ForumController::class,'create'])->name('forum.create');
-    Route::post('/forum',                                       [\App\Http\Controllers\Student\ForumController::class,'store'])->name('forum.store');
-    Route::get('/forum/{forum}',                                [\App\Http\Controllers\Student\ForumController::class,'show'])->name('forum.show');
-    Route::delete('/forum/{forum}',                             [\App\Http\Controllers\Student\ForumController::class,'destroy'])->name('forum.destroy');
-    Route::post('/forum/{id}/comment',                          [\App\Http\Controllers\Student\ForumController::class,'comment'])->name('forum.comment');
-    Route::get('/forum/{forum}/comment/{comment}/edit',         [\App\Http\Controllers\Student\ForumController::class,'editComment'])->name('forum.comment.edit');
-    Route::patch('/forum/{forum}/comment/{comment}',            [\App\Http\Controllers\Student\ForumController::class,'updateComment'])->name('forum.comment.update');
-    Route::delete('/forum/{forum}/comment/{comment}',           [\App\Http\Controllers\Student\ForumController::class,'destroyComment'])->name('forum.comment.destroy');
 
     Route::get('/alumni/status',             [\App\Http\Controllers\Student\AlumniStatusController::class,'index'])->name('alumni.status');
     Route::post('/alumni/status',            [\App\Http\Controllers\Student\AlumniStatusController::class,'update'])->name('alumni.status.update');

@@ -360,6 +360,9 @@
                 </a>                <a href="/jobs" class="sb-item {{ str_starts_with($cur,'jobs')?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-briefcase"></i></span><span class="sb-label">Info Lowongan</span>
                 </a>
+                <a href="/forum" class="sb-item {{ str_starts_with($cur,'forum')?'active':'' }}" onclick="closeMobileSidebar()">
+                    <span class="sb-icon"><i class="fa-solid fa-comments"></i></span><span class="sb-label">Forum</span>
+                </a>
                 <a href="/directory" class="sb-item {{ $cur==='directory'||$cur==='directory.show'?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-address-book"></i></span><span class="sb-label">Direktori</span>
                 </a>
@@ -397,6 +400,9 @@
                 </a> 
                 <a href="/admin/jobs" class="sb-item {{ str_starts_with($cur,'admin.jobs')?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-briefcase"></i></span><span class="sb-label">Info Lowongan</span>
+                </a>
+                <a href="/forum" class="sb-item {{ str_starts_with($cur,'forum')?'active':'' }}" onclick="closeMobileSidebar()">
+                    <span class="sb-icon"><i class="fa-solid fa-comments"></i></span><span class="sb-label">Forum</span>
                 </a>
                 <a href="/directory" class="sb-item {{ $cur==='directory'||$cur==='directory.show'?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-address-book"></i></span><span class="sb-label">Direktori</span>
