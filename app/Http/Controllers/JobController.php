@@ -21,8 +21,8 @@ class JobController extends Controller
 
         // Tab hanya berlaku untuk siswa/alumni. Guru & admin selalu melihat semua.
         $allowedTabs = $isAlumni
-            ? ['sesuai', 'lainnya', 'milik', 'semua']
-            : ['sesuai', 'lainnya', 'semua'];
+            ? ['sesuai', 'milik', 'semua']
+            : ['sesuai', 'semua'];
         $tab = $isStudent ? request('tab', 'sesuai') : 'semua';
         if (! in_array($tab, $allowedTabs, true)) {
             $tab = 'sesuai';
@@ -44,7 +44,7 @@ class JobController extends Controller
             ->when(request('type'), fn ($q) => $q->where('type', request('type')));
 
         // Lowongan milik sendiri dipisah ke tab "Lowongan Saya" dan tidak dinilai
-        // kecocokannya, sehingga: Sesuai + Lainnya + Lowongan Saya = Semua.
+        // kecocokannya (tidak masuk tab Sesuai). Tab Semua tetap memuat semuanya.
         $notOwn = fn ($q) => $q->where(fn ($w) =>
             $w->whereNull('posted_by')->orWhere('posted_by', '!=', $user->id));
         $ownOnly = fn ($q) => $q->where('posted_by', $user->id);
@@ -54,7 +54,6 @@ class JobController extends Controller
         if ($isStudent) {
             $tabCounts = [
                 'sesuai'  => (clone $base)->tap($notOwn)->matchingFor($user)->count(),
-                'lainnya' => (clone $base)->tap($notOwn)->notMatchingFor($user)->count(),
                 'semua'   => (clone $base)->count(),
             ];
             if ($isAlumni) {
@@ -67,7 +66,6 @@ class JobController extends Controller
             ->with('jurusan', 'poster')
             ->withCount('applications as minat_count')
             ->when($tab === 'sesuai',  fn ($q) => $q->tap($notOwn)->matchingFor($user))
-            ->when($tab === 'lainnya', fn ($q) => $q->tap($notOwn)->notMatchingFor($user))
             ->when($tab === 'milik',   fn ($q) => $q->tap($ownOnly))
             ->latest()
             ->paginate(10)

@@ -89,7 +89,6 @@
 @php
     $tabs = [
         'sesuai'  => ['Sesuai Profilmu', 'fa-solid fa-circle-check', '#047857', '#DCFCE7'],
-        'lainnya' => ['Lainnya',         'fa-solid fa-layer-group',  '#B45309', '#FEF3C7'],
     ];
     // Tab "Lowongan Saya" hanya untuk alumni (yang bisa membagikan lowongan)
     if ($isAlumni && isset($tabCounts['milik'])) {
@@ -125,12 +124,10 @@
     <i class="fa-solid fa-circle-info" style="font-size:10px"></i>
     @if($tab === 'sesuai')
         Lowongan yang sesuai dengan jurusan dan pengalaman kerja di profilmu.
-    @elseif($tab === 'lainnya')
-        Lowongan yang jurusan atau syarat pengalamannya belum sesuai dengan profilmu. Kamu tetap bisa mengajukan minat.
     @elseif($tab === 'milik')
         Lowongan yang kamu bagikan. Edit, hapus, atau lihat daftar peminatnya di sini.
     @else
-        Seluruh lowongan yang tersedia.
+        Seluruh lowongan yang tersedia. Lihat badge di tiap kartu untuk mengetahui kecocokannya dengan profilmu.
     @endif
 </div>
 @endif
@@ -226,14 +223,14 @@
     @if($isStudent && $tab === 'sesuai')
         <div style="font-size:14px;font-weight:700;margin-bottom:6px">Belum ada lowongan yang sesuai profilmu</div>
         <div style="font-size:12px;color:#94A3B8;margin-bottom:14px">
-            Lengkapi pengalaman kerja di profil kariermu agar pencocokan lebih akurat, atau lihat lowongan lainnya.
+            Lengkapi pengalaman kerja di profil kariermu agar pencocokan lebih akurat, atau lihat semua lowongan.
         </div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
             <a href="/alumni/career" class="btn-outline" style="font-size:12px;padding:7px 14px">
                 <i class="fa-solid fa-user-pen"></i> Lengkapi Karier
             </a>
-            <a href="{{ request()->fullUrlWithQuery(['tab' => 'lainnya', 'page' => null]) }}" class="btn-primary" style="font-size:12px;padding:7px 14px">
-                <i class="fa-solid fa-layer-group"></i> Lihat Lainnya
+            <a href="{{ request()->fullUrlWithQuery(['tab' => 'semua', 'page' => null]) }}" class="btn-primary" style="font-size:12px;padding:7px 14px">
+                <i class="fa-solid fa-list"></i> Lihat Semua
             </a>
         </div>
     @elseif($isAlumni && $tab === 'milik' && ! (request('q') || request('jurusan_id') || request('type')))
