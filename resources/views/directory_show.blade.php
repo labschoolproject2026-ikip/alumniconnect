@@ -74,7 +74,8 @@
 
         {{-- Kontak --}}
         <div style="margin-top:16px;padding-top:14px;border-top:1px solid #F1F5F9;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
-            @if($member->profile && $member->profile->phone)
+            {{-- No. HP: hanya guru & admin --}}
+            @if($member->profile && $member->profile->phone && in_array(auth()->user()->role, ['teacher','admin']))
             <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#F8FAFF;border-radius:10px">
                 <i class="fa-solid fa-phone" style="color:#2563EB;font-size:13px;width:16px"></i>
                 <div>
@@ -83,6 +84,8 @@
                 </div>
             </div>
             @endif
+
+            {{-- Instagram: semua role bisa lihat --}}
             @if($member->profile && $member->profile->instagram)
             <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#F8FAFF;border-radius:10px">
                 <i class="fa-brands fa-instagram" style="color:#7C3AED;font-size:13px;width:16px"></i>
@@ -92,7 +95,9 @@
                 </div>
             </div>
             @endif
-            @if($member->email)
+
+            {{-- Email: hanya guru & admin --}}
+            @if($member->email && in_array(auth()->user()->role, ['teacher','admin']))
             <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#F8FAFF;border-radius:10px">
                 <i class="fa-solid fa-envelope" style="color:#10B981;font-size:13px;width:16px"></i>
                 <div>
@@ -101,7 +106,9 @@
                 </div>
             </div>
             @endif
-            @if($member->profile && $member->profile->address)
+
+            {{-- Alamat: hanya guru & admin --}}
+            @if($member->profile && $member->profile->address && in_array(auth()->user()->role, ['teacher','admin']))
             <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#F8FAFF;border-radius:10px">
                 <i class="fa-solid fa-location-dot" style="color:#EF4444;font-size:13px;width:16px"></i>
                 <div>
