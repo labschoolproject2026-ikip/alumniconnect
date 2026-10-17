@@ -1,5 +1,6 @@
 <?php
 namespace App\Models;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
@@ -37,33 +38,78 @@ class Job extends Model {
         };
     }
 
-    /**
-     * Pencocokan berbasis aturan: bandingkan syarat lowongan dengan profil user.
-     * Faktor: pengalaman (dari alumni_experiences) + jurusan.
-     * Return: cocok(bool), exp_ok, jur_ok, years(float), reason(string).
-     */
-    public function evaluateMatch(User $user): array {
-        // Total pengalaman (tahun) dari data pengalaman alumni
+    /** Total pengalaman kerja user (tahun, 1 desimal) dari data alumni_experiences. */
+    public static function experienceYears(User $user): float {
         $months = 0;
         foreach ($user->experiences as $e) {
             if (! $e->start_date) continue;
             $end = $e->is_current ? now() : ($e->end_date ?: $e->start_date);
             $months += $e->start_date->diffInMonths($end);
         }
-        $years = round($months / 12, 1);
+        return round($months / 12, 1);
+    }
 
+    /**
+     * Daftar experience_level yang syaratnya sudah dipenuhi user.
+     * Satu-satunya sumber aturan pengalaman: dipakai oleh evaluateMatch() (badge)
+     * dan scopeMatchingFor() (filter tab), sehingga hasil keduanya selalu konsisten.
+     */
+    public static function qualifiedLevels(float $years): array {
+        $levels = ['fresh'];
+        if ($years > 0)  $levels[] = 'exp';
+        if ($years >= 1) $levels[] = '1';
+        if ($years >= 3) $levels[] = '3';
+        if ($years >= 5) $levels[] = '5';
+        return $levels;
+    }
+
+    /** ID jurusan user (dari kelasnya), null jika belum punya kelas. */
+    public static function userJurusanId(User $user): ?int {
+        $id = optional($user->class)->jurusan_id;
+        return $id ? (int) $id : null;
+    }
+
+    /**
+     * Scope: lowongan yang COCOK dengan profil user.
+     * Cocok = (jurusan kosong ATAU sama dengan jurusan user)
+     *     DAN (syarat pengalaman kosong/fresh ATAU sudah dipenuhi user).
+     */
+    public function scopeMatchingFor(Builder $query, User $user): Builder {
+        $jurusanId = static::userJurusanId($user);
+        $levels    = static::qualifiedLevels(static::experienceYears($user));
+
+        return $query
+            ->where(function (Builder $q) use ($jurusanId) {
+                $q->whereNull('jurusan_id');
+                if ($jurusanId) {
+                    $q->orWhere('jurusan_id', $jurusanId);
+                }
+            })
+            ->where(function (Builder $q) use ($levels) {
+                // Level kosong diperlakukan sebagai 'fresh' (sama seperti evaluateMatch)
+                $q->whereNull('experience_level')
+                  ->orWhere('experience_level', '')
+                  ->orWhereIn('experience_level', $levels);
+            });
+    }
+
+    /** Scope: kebalikan dari matchingFor (lowongan yang KURANG SESUAI). */
+    public function scopeNotMatchingFor(Builder $query, User $user): Builder {
+        return $query->whereNot(fn (Builder $q) => $q->matchingFor($user));
+    }
+
+    /**
+     * Pencocokan berbasis aturan: bandingkan syarat lowongan dengan profil user.
+     * Faktor: pengalaman (dari alumni_experiences) + jurusan.
+     * Return: cocok(bool), exp_ok, jur_ok, years(float), reason(string).
+     */
+    public function evaluateMatch(User $user): array {
+        $years = static::experienceYears($user);
         $level = $this->experience_level ?: 'fresh';
-        $expOk = match ($level) {
-            'fresh' => true,
-            'exp'   => $years > 0,
-            '1'     => $years >= 1,
-            '3'     => $years >= 3,
-            '5'     => $years >= 5,
-            default => true,
-        };
+        $expOk = in_array($level, static::qualifiedLevels($years), true);
 
-        $userJur = optional(optional($user->class)->jurusan)->id;
-        $jurOk   = is_null($this->jurusan_id) || $userJur === $this->jurusan_id;
+        $userJur = static::userJurusanId($user);
+        $jurOk   = is_null($this->jurusan_id) || $userJur === (int) $this->jurusan_id;
 
         $cocok = $expOk && $jurOk;
 

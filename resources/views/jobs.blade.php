@@ -77,8 +77,63 @@
             <option value="{{ $t }}" {{ request('type')===$t?'selected':'' }}>{{ $t }}</option>
         @endforeach
     </select>
+    @if($isStudent)
+        {{-- Pertahankan tab aktif saat filter/cari dijalankan --}}
+        <input type="hidden" name="tab" value="{{ $tab }}">
+    @endif
     <button type="submit" class="btn-primary" style="padding:9px 16px;font-size:12px"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
 </form>
+
+{{-- Tab pencocokan (khusus siswa/alumni) --}}
+@if($isStudent && $tabCounts)
+@php
+    $tabs = [
+        'sesuai'  => ['Sesuai Profilmu', 'fa-solid fa-circle-check', '#047857', '#DCFCE7'],
+        'lainnya' => ['Lainnya',         'fa-solid fa-layer-group',  '#B45309', '#FEF3C7'],
+    ];
+    // Tab "Lowongan Saya" hanya untuk alumni (yang bisa membagikan lowongan)
+    if ($isAlumni && isset($tabCounts['milik'])) {
+        $tabs['milik'] = ['Lowongan Saya', 'fa-solid fa-user-pen', '#7C3AED', '#F5F3FF'];
+    }
+    $tabs['semua'] = ['Semua', 'fa-solid fa-list', '#1D4ED8', '#EFF6FF'];
+@endphp
+{{-- Garis bawah memakai box-shadow (bukan border) agar tidak ada luapan 1px
+     yang memunculkan scrollbar vertikal; scrollbar horizontal disembunyikan,
+     tab tetap bisa digeser di layar kecil. --}}
+<style>
+    .job-tabs { scrollbar-width: none; -ms-overflow-style: none; }
+    .job-tabs::-webkit-scrollbar { display: none; }
+</style>
+<div class="job-tabs" style="display:flex;gap:6px;margin-bottom:10px;box-shadow:inset 0 -1px 0 #E2E8F0;overflow-x:auto;overflow-y:hidden">
+    @foreach($tabs as $key => [$label, $icon, $color, $bg])
+        @php $active = $tab === $key; @endphp
+        <a href="{{ request()->fullUrlWithQuery(['tab' => $key, 'page' => null]) }}"
+           style="display:flex;align-items:center;gap:6px;padding:10px 14px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;
+                  border-bottom:2px solid {{ $active ? $color : 'transparent' }};
+                  color:{{ $active ? $color : '#64748B' }}">
+            <i class="{{ $icon }}" style="font-size:11px"></i>
+            {{ $label }}
+            <span style="background:{{ $active ? $bg : '#F1F5F9' }};color:{{ $active ? $color : '#64748B' }};border-radius:999px;padding:1px 8px;font-size:10px;font-weight:800">
+                {{ $tabCounts[$key] }}
+            </span>
+        </a>
+    @endforeach
+</div>
+
+{{-- Keterangan singkat dasar pencocokan --}}
+<div style="font-size:11px;color:#94A3B8;margin-bottom:14px">
+    <i class="fa-solid fa-circle-info" style="font-size:10px"></i>
+    @if($tab === 'sesuai')
+        Lowongan yang sesuai dengan jurusan dan pengalaman kerja di profilmu.
+    @elseif($tab === 'lainnya')
+        Lowongan yang jurusan atau syarat pengalamannya belum sesuai dengan profilmu. Kamu tetap bisa mengajukan minat.
+    @elseif($tab === 'milik')
+        Lowongan yang kamu bagikan. Edit, hapus, atau lihat daftar peminatnya di sini.
+    @else
+        Seluruh lowongan yang tersedia.
+    @endif
+</div>
+@endif
 
 @forelse($jobs as $job)
 @php
@@ -168,8 +223,35 @@
 @empty
 <div class="card" style="text-align:center;padding:48px">
     <i class="fa-solid fa-briefcase" style="font-size:40px;color:#CBD5E1;margin-bottom:14px;display:block"></i>
-    <div style="font-size:14px;font-weight:700;margin-bottom:6px">Belum ada lowongan</div>
-    <div style="font-size:12px;color:#94A3B8">Lowongan akan muncul di sini setelah ditambahkan.</div>
+    @if($isStudent && $tab === 'sesuai')
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px">Belum ada lowongan yang sesuai profilmu</div>
+        <div style="font-size:12px;color:#94A3B8;margin-bottom:14px">
+            Lengkapi pengalaman kerja di profil kariermu agar pencocokan lebih akurat, atau lihat lowongan lainnya.
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <a href="/alumni/career" class="btn-outline" style="font-size:12px;padding:7px 14px">
+                <i class="fa-solid fa-user-pen"></i> Lengkapi Karier
+            </a>
+            <a href="{{ request()->fullUrlWithQuery(['tab' => 'lainnya', 'page' => null]) }}" class="btn-primary" style="font-size:12px;padding:7px 14px">
+                <i class="fa-solid fa-layer-group"></i> Lihat Lainnya
+            </a>
+        </div>
+    @elseif($isAlumni && $tab === 'milik' && ! (request('q') || request('jurusan_id') || request('type')))
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px">Kamu belum membagikan lowongan</div>
+        <div style="font-size:12px;color:#94A3B8;margin-bottom:14px">
+            Punya info lowongan dari tempat kerjamu? Bagikan ke adik kelas dan sesama alumni.
+        </div>
+        <button type="button" class="btn-primary" style="font-size:12px;padding:7px 14px"
+                onclick="document.getElementById('shareForm').style.display='block';window.scrollTo({top:0,behavior:'smooth'})">
+            <i class="fa-solid fa-share-nodes"></i> Bagikan Lowongan
+        </button>
+    @elseif(request('q') || request('jurusan_id') || request('type'))
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px">Tidak ada lowongan yang cocok dengan filter</div>
+        <div style="font-size:12px;color:#94A3B8">Coba ubah kata kunci atau filter pencarian.</div>
+    @else
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px">Belum ada lowongan</div>
+        <div style="font-size:12px;color:#94A3B8">Lowongan akan muncul di sini setelah ditambahkan.</div>
+    @endif
 </div>
 @endforelse
 {{ $jobs->links() }}

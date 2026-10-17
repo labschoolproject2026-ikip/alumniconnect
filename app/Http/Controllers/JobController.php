@@ -13,17 +13,68 @@ class JobController extends Controller
 {
     public function index()
     {
-        $jobs = Job::with('jurusan','poster')->withCount('applications as minat_count')
-            ->when(request('q'), fn($q) =>
-                $q->where('title','like','%'.request('q').'%')
-                  ->orWhere('company','like','%'.request('q').'%'))
-            ->when(request('jurusan_id'), fn($q) => $q->where('jurusan_id', request('jurusan_id')))
-            ->when(request('type'), fn($q) => $q->where('type', request('type')))
-            ->latest()->paginate(10);
+        $user      = auth()->user();
+        $role      = $user->role;
+        $isStudent = $role === 'student';
+        // Hanya alumni yang bisa membagikan lowongan, jadi tab "milik" khusus alumni
+        $isAlumni  = $isStudent && $user->student_status === 'graduated';
+
+        // Tab hanya berlaku untuk siswa/alumni. Guru & admin selalu melihat semua.
+        $allowedTabs = $isAlumni
+            ? ['sesuai', 'lainnya', 'milik', 'semua']
+            : ['sesuai', 'lainnya', 'semua'];
+        $tab = $isStudent ? request('tab', 'sesuai') : 'semua';
+        if (! in_array($tab, $allowedTabs, true)) {
+            $tab = 'sesuai';
+        }
+
+        if ($isStudent) {
+            // Muat sekali di awal, dipakai scope & badge di view (hindari query berulang)
+            $user->loadMissing('experiences', 'class');
+        }
+
+        // Filter dasar (cari, jurusan, tipe) — berlaku di semua tab
+        $search = request('q');
+        $base = Job::query()
+            // Kondisi OR dibungkus closure agar tidak "bocor" melewati filter lain
+            ->when($search, fn ($q) => $q->where(fn ($w) =>
+                $w->where('title', 'like', "%{$search}%")
+                  ->orWhere('company', 'like', "%{$search}%")))
+            ->when(request('jurusan_id'), fn ($q) => $q->where('jurusan_id', request('jurusan_id')))
+            ->when(request('type'), fn ($q) => $q->where('type', request('type')));
+
+        // Lowongan milik sendiri dipisah ke tab "Lowongan Saya" dan tidak dinilai
+        // kecocokannya, sehingga: Sesuai + Lainnya + Lowongan Saya = Semua.
+        $notOwn = fn ($q) => $q->where(fn ($w) =>
+            $w->whereNull('posted_by')->orWhere('posted_by', '!=', $user->id));
+        $ownOnly = fn ($q) => $q->where('posted_by', $user->id);
+
+        // Jumlah per tab (untuk label tab)
+        $tabCounts = null;
+        if ($isStudent) {
+            $tabCounts = [
+                'sesuai'  => (clone $base)->tap($notOwn)->matchingFor($user)->count(),
+                'lainnya' => (clone $base)->tap($notOwn)->notMatchingFor($user)->count(),
+                'semua'   => (clone $base)->count(),
+            ];
+            if ($isAlumni) {
+                $tabCounts['milik'] = (clone $base)->tap($ownOnly)->count();
+            }
+        }
+
+        // Filter tab diterapkan SEBELUM paginasi agar setiap halaman berisi data yang benar
+        $jobs = (clone $base)
+            ->with('jurusan', 'poster')
+            ->withCount('applications as minat_count')
+            ->when($tab === 'sesuai',  fn ($q) => $q->tap($notOwn)->matchingFor($user))
+            ->when($tab === 'lainnya', fn ($q) => $q->tap($notOwn)->notMatchingFor($user))
+            ->when($tab === 'milik',   fn ($q) => $q->tap($ownOnly))
+            ->latest()
+            ->paginate(10)
+            ->withQueryString(); // tab & filter ikut terbawa saat pindah halaman
 
         $jurusanList = Jurusan::all();
-        $role = auth()->user()->role;
-        return view('jobs', compact('jobs','jurusanList','role'));
+        return view('jobs', compact('jobs', 'jurusanList', 'role', 'tab', 'tabCounts'));
     }
 
     public function show(Job $job)
@@ -195,6 +246,14 @@ class JobController extends Controller
 
     public function applicants(Job $job)
     {
+        $user = auth()->user();
+
+        // Siswa/alumni hanya boleh membuka daftar peminat lowongan yang dia posting sendiri.
+        // Mencegah akses lewat ganti ID di URL. Guru & admin tetap bisa melihat semua.
+        if ($user->role === 'student' && (int) $job->posted_by !== (int) $user->id) {
+            abort(403, 'Anda tidak berhak melihat peminat lowongan ini.');
+        }
+
         $applications = JobApplication::with('user.profile','user.class.jurusan')
             ->where('job_id',$job->id)
             ->latest()->get();
