@@ -32,16 +32,11 @@ class QuestionnaireManagementController extends Controller
             'title'       => $r->title,
             'description' => $r->description,
             'created_by'  => auth()->id(),
-            'is_active'   => true,
+            // Dibuat nonaktif dulu; baru tampil ke alumni setelah Guru mengaktifkannya
+            'is_active'   => false,
         ]);
 
-        // Notifikasi ke seluruh alumni/siswa bahwa ada kuesioner baru
-        $this->notifyStudents(
-            'Kuesioner Baru',
-            'Kuesioner "' . $questionnaire->title . '" telah tersedia. Mohon untuk mengisinya.'
-        );
-
-        return back()->with('success','Kuesioner berhasil dibuat.');
+        return back()->with('success','Kuesioner berhasil dibuat. Tambahkan pertanyaan, lalu tekan Aktifkan agar tampil ke alumni.');
     }
 
     /**
@@ -52,6 +47,7 @@ class QuestionnaireManagementController extends Controller
     {
         $now = now();
         $rows = User::where('role', 'student')
+            ->where('student_status', 'graduated') // hanya alumni
             ->pluck('id')
             ->map(fn ($uid) => [
                 'user_id'    => $uid,
@@ -141,8 +137,30 @@ class QuestionnaireManagementController extends Controller
     public function toggleActive($id)
     {
         $q = Questionnaire::where('id',$id)->where('created_by',auth()->id())->firstOrFail();
-        $q->update(['is_active' => !$q->is_active]);
-        return back()->with('success','Status kuesioner diperbarui.');
+
+        // Menonaktifkan
+        if ($q->is_active) {
+            $q->update(['is_active' => false]);
+            return back()->with('success','Kuesioner dinonaktifkan dan tidak lagi tampil ke alumni.');
+        }
+
+        // Mengaktifkan: kuesioner harus punya pertanyaan dan tidak sedang diarsipkan
+        if ($q->archived_at) {
+            return back()->with('error','Pulihkan kuesioner dari arsip terlebih dahulu.');
+        }
+        if ($q->questions()->count() === 0) {
+            return back()->with('error','Tambahkan minimal satu pertanyaan sebelum mengaktifkan kuesioner.');
+        }
+
+        $q->update(['is_active' => true]);
+
+        // Notifikasi ke alumni bahwa kuesioner sudah bisa diisi
+        $this->notifyStudents(
+            'Kuesioner Baru',
+            'Kuesioner "' . $q->title . '" telah tersedia. Mohon untuk mengisinya.'
+        );
+
+        return back()->with('success','Kuesioner diaktifkan dan notifikasi dikirim ke alumni.');
     }
 
     // ── ARSIPKAN: sembunyikan dari alumni tapi data tetap aman ──

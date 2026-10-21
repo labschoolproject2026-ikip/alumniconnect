@@ -69,7 +69,7 @@ class BroadcastController extends Controller
             BroadcastRecipient::insert($chunk);
         }
 
-        // Kirim sebagian langsung untuk umpan balik instan; sisanya diproses cron.
+        // Kirim sebagian langsung untuk umpan balik instan; sisanya dikirim bertahap otomatis.
         try { Artisan::call('broadcast:send', ['--limit' => 5]); } catch (\Throwable $e) {}
 
         return back()->with('success',
@@ -94,7 +94,9 @@ class BroadcastController extends Controller
     // ── Query penerima berdasarkan filter ──
     private function recipientQuery(Request $r)
     {
-        $q = User::where('role', 'student')->whereNotNull('email');
+        $q = User::where('role', 'student')
+              ->where('student_status', 'graduated') // hanya alumni
+              ->whereNotNull('email');
 
         if ($r->filled('jurusan_id')) {
             $q->whereHas('class', fn ($c) => $c->where('jurusan_id', $r->jurusan_id));

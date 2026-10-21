@@ -3,12 +3,15 @@
 @section('content')
 
 {{-- STAT CARDS --}}
-<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px">
+@php $isAlumniDash = $user->student_status === 'graduated'; @endphp
+<div style="display:grid;grid-template-columns:repeat({{ $isAlumniDash ? 5 : 4 }},1fr);gap:12px;margin-bottom:20px">
+    @if($isAlumniDash)
     <div class="card" style="border-left:3px solid #2563EB">
         <div style="font-size:10px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px">Kuisioner</div>
         <div style="font-size:clamp(18px,3vw,28px);font-weight:800;color:#0F172A;font-variant-numeric:tabular-nums">{{ number_format($pendingKuisioner) }}</div>
         <div style="font-size:10px;color:#94A3B8;margin-top:4px">Belum diisi</div>
     </div>
+    @endif
     <div class="card" style="border-left:3px solid #10B981">
         <div style="font-size:10px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px">Lowongan</div>
         <div style="font-size:clamp(18px,3vw,28px);font-weight:800;color:#0F172A;font-variant-numeric:tabular-nums">{{ number_format(\App\Models\Job::count()) }}</div>

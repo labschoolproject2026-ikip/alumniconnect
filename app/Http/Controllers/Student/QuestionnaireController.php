@@ -12,8 +12,13 @@ class QuestionnaireController extends Controller
 {
     public function index()
     {
+        // Kuesioner penilaian hanya untuk alumni
+        if (auth()->user()->student_status !== 'graduated') {
+            return redirect('/dashboard')->with('error', 'Fitur kuesioner hanya untuk alumni.');
+        }
+
         $questionnaires = Questionnaire::with('questions.options')
-            ->where('is_active', true)->get();
+            ->where('is_active', true)->whereNull('archived_at')->get();
 
         // Cek pertanyaan mana yang sudah dijawab
         $answeredQuestionIds = QuestionnaireAnswer::where('user_id', auth()->id())
@@ -26,6 +31,11 @@ class QuestionnaireController extends Controller
     {
         $q    = Questionnaire::with('questions.options')->findOrFail($id);
         $user = auth()->user();
+
+        // Kuesioner penilaian hanya untuk alumni
+        if ($user->student_status !== 'graduated') {
+            return redirect('/dashboard')->with('error', 'Fitur kuesioner hanya untuk alumni.');
+        }
 
         // 1) Kuesioner yang sudah dinonaktifkan atau diarsipkan tidak boleh dijawab lagi
         if (! $q->is_active || $q->archived_at) {

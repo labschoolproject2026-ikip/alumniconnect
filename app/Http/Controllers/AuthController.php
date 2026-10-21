@@ -180,18 +180,25 @@ class AuthController extends Controller
                 'message' => $newUser->name . ' baru saja mendaftar sebagai siswa.',
                 'is_read' => false,
             ]);
-            // Email notifikasi via queue (after commit, tidak block request & cegah dobel kirim)
-            try {
-                Mail::to($ag->email)->queue(new UserBaruMail(
-                    namaBaru:  $newUser->name,
-                    emailBaru: $newUser->email,
-                    role:      $newUser->role,
-                ));
-            } catch (\Exception $e) {
-                // Queue gagal tidak mengganggu flow; fallback ke log
-                \Illuminate\Support\Facades\Log::warning('Gagal queue UserBaruMail: '.$e->getMessage(), ['email' => $ag->email]);
-            }
         }
+
+        // Email notifikasi dikirim setelah halaman tampil ke pengguna,
+        // jadi pendaftaran tidak terasa lambat dan tidak perlu antrean/cron.
+        $penerima = $adminsGuru->pluck('email')->filter()->all();
+        $nama = $newUser->name; $email = $newUser->email; $role = $newUser->role;
+        app()->terminating(function () use ($penerima, $nama, $email, $role) {
+            foreach ($penerima as $to) {
+                try {
+                    Mail::to($to)->sendNow(new UserBaruMail(
+                        namaBaru:  $nama,
+                        emailBaru: $email,
+                        role:      $role,
+                    ));
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Gagal kirim UserBaruMail: '.$e->getMessage(), ['email' => $to]);
+                }
+            }
+        });
     }
 
     public function sendResetLink(Request $request)

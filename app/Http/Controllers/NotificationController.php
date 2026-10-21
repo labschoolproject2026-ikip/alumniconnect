@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 use App\Models\Notification;
 use Illuminate\Http\Request;
+use App\Support\BackgroundTasks;
 
 class NotificationController extends Controller
 {
@@ -25,6 +26,9 @@ class NotificationController extends Controller
             ->get(['id', 'title', 'message', 'created_at']);
 
         $count = $user->notifications()->where('is_read', false)->count();
+
+        // Setelah respons terkirim, proses antrean broadcast email (pengganti cron job)
+        app()->terminating(fn () => BackgroundTasks::runIfDue());
 
         $items = $unread->map(fn ($n) => [
             'id'      => $n->id,

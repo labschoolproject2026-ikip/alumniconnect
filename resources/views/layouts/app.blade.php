@@ -319,9 +319,11 @@
                 <a href="/announcements" class="sb-item {{ str_starts_with($cur,'announcements')?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-bullhorn"></i></span><span class="sb-label">Berita</span>
                 </a>
+                @if($isGraduated)
                 <a href="/questionnaire" class="sb-item {{ $cur==='questionnaire'?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-clipboard-list"></i></span><span class="sb-label">Kuisioner</span>
                 </a>
+                @endif
                 <a href="/jobs" class="sb-item {{ str_starts_with($cur,'jobs')?'active':'' }}" onclick="closeMobileSidebar()">
                     <span class="sb-icon"><i class="fa-solid fa-briefcase"></i></span><span class="sb-label">Info Lowongan</span>
                 </a>

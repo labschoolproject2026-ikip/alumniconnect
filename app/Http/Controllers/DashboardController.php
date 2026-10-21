@@ -26,9 +26,13 @@ class DashboardController extends Controller
         $jobs = Job::latest()->limit(3)->get();
         $forums = Forum::withCount('comments')->latest()->limit(3)->get();
         $unreadNotif = $user->notifications()->where('is_read', false)->count();
-        $pendingKuisioner = Questionnaire::where('is_active', true)
-            ->whereDoesntHave('questions.answers', fn($q) => $q->where('user_id', $user->id))
-            ->count();
+        // Kuesioner hanya untuk alumni; siswa yang belum lulus tidak menerima kuesioner
+        $pendingKuisioner = $user->student_status === 'graduated'
+            ? Questionnaire::where('is_active', true)->whereNull('archived_at')
+                ->whereHas('questions')
+                ->whereDoesntHave('questions.answers', fn($q) => $q->where('user_id', $user->id))
+                ->count()
+            : 0;
         return view('student.dashboard', compact('announcements','jobs','forums','unreadNotif','pendingKuisioner','user'));
     }
 
