@@ -40,15 +40,24 @@ class CareerController extends Controller
     // ── Pengalaman ───────────────────────────────────────────
     public function storeExperience(Request $r)
     {
+        // Kalau "Masih berjalan" dicentang, tanggal selesai diabaikan
+        if ($r->boolean('is_current')) {
+            $r->merge(['end_date' => null]);
+        }
+
         $r->validate([
             'title'      => 'required',
             'type'       => 'required|in:kerja,usaha,freelance,project',
-            'start_date' => 'nullable|date',
-            // Tanggal selesai tidak boleh lebih awal dari tanggal mulai
-            'end_date'   => 'nullable|date|after_or_equal:start_date',
+            // Tanggal mulai wajib jika tanggal selesai diisi, dan tidak boleh di masa depan
+            'start_date' => 'nullable|date|before_or_equal:today|required_with:end_date',
+            // Tanggal selesai tidak boleh lebih awal dari tanggal mulai dan tidak boleh di masa depan
+            'end_date'   => 'nullable|date|after_or_equal:start_date|before_or_equal:today',
         ], [
-            'title.required'          => 'Nama jabatan wajib diisi.',
-            'end_date.after_or_equal' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+            'title.required'            => 'Nama jabatan wajib diisi.',
+            'start_date.required_with'  => 'Isi tanggal mulai terlebih dahulu.',
+            'start_date.before_or_equal'=> 'Tanggal mulai tidak boleh melewati hari ini.',
+            'end_date.after_or_equal'   => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+            'end_date.before_or_equal'  => 'Tanggal selesai tidak boleh melewati hari ini. Centang "Masih berjalan" jika masih aktif.',
         ]);
         AlumniExperience::create(array_merge($r->only(['title','company','type','start_date','end_date','description','portfolio_url']),['user_id'=>auth()->id(),'is_current'=>$r->boolean('is_current')]));
         return back()->with('success','Pengalaman berhasil ditambahkan.');

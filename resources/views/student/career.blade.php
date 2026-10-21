@@ -63,20 +63,20 @@
         @endforelse
 
         <button type="button" class="add-toggle" onclick="togglePanel('formExp',this)">+ Tambah Pengalaman</button>
-        <div id="formExp" style="display:none;margin-top:10px">
+        <div id="formExp" style="display:{{ $errors->hasAny(['title','type','start_date','end_date']) ? 'block' : 'none' }};margin-top:10px">
             <div class="card">
                 <form method="POST" action="/alumni/experience">
                     @csrf
-                    <div style="margin-bottom:10px"><label class="lbl">Jabatan / Posisi</label><input class="inp" name="title" required placeholder="Contoh: UI/UX Designer"></div>
+                    <div style="margin-bottom:10px"><label class="lbl">Jabatan / Posisi</label><input class="inp" name="title" required placeholder="Contoh: UI/UX Designer" value="{{ old('title') }}"></div>
                     <div class="pfg2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-                        <div><label class="lbl">Perusahaan</label><input class="inp" name="company" placeholder="Nama perusahaan"></div>
+                        <div><label class="lbl">Perusahaan</label><input class="inp" name="company" placeholder="Nama perusahaan" value="{{ old('company') }}"></div>
                         <div><label class="lbl">Tipe</label><select class="inp" name="type" required><option value="kerja">Kerja</option><option value="usaha">Usaha</option><option value="freelance">Freelance</option><option value="project">Project</option></select></div>
                     </div>
                     <div class="pfg2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-                        <div><label class="lbl">Mulai</label><input class="inp" type="date" name="start_date"></div>
-                        <div><label class="lbl">Selesai</label><input class="inp" type="date" name="end_date"></div>
+                        <div><label class="lbl">Mulai</label><input class="inp" type="date" name="start_date" id="expStart" max="{{ date('Y-m-d') }}" value="{{ old('start_date') }}"></div>
+                        <div><label class="lbl">Selesai</label><input class="inp" type="date" name="end_date" id="expEnd" max="{{ date('Y-m-d') }}" value="{{ old('end_date') }}"></div>
                     </div>
-                    <div style="margin-bottom:10px"><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" name="is_current" value="1"> Masih berjalan</label></div>
+                    <div style="margin-bottom:10px"><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" name="is_current" value="1" id="expCurrent" {{ old('is_current') ? 'checked' : '' }}> Masih berjalan</label></div>
                     <div style="margin-bottom:10px"><label class="lbl">Link Portofolio</label><input class="inp" name="portfolio_url" placeholder="https://..."></div>
                     <div style="margin-bottom:12px"><label class="lbl">Deskripsi</label><textarea class="inp" name="description" rows="2" style="resize:none"></textarea></div>
                     <button type="submit" class="btn-primary" style="width:100%;font-size:12px;padding:10px">Simpan</button>
@@ -234,6 +234,26 @@ function togglePanel(id, btn) {
     el.style.display = open ? 'block' : 'none';
     if (btn) btn.textContent = open ? '✕ Tutup' : (btn.getAttribute('data-label') || '+ Tambah');
 }
+
+// Form pengalaman: tanggal selesai minimal sama dengan tanggal mulai,
+// dan dikosongkan/dinonaktifkan jika "Masih berjalan" dicentang
+(function () {
+    var start = document.getElementById('expStart');
+    var end   = document.getElementById('expEnd');
+    var cur   = document.getElementById('expCurrent');
+    if (!start || !end || !cur) return;
+    function sync() {
+        end.min = start.value || '';
+        end.required = false;
+        if (cur.checked) { end.value = ''; end.disabled = true; }
+        else { end.disabled = false; }
+        start.required = !!end.value;
+    }
+    start.addEventListener('change', sync);
+    end.addEventListener('change', sync);
+    cur.addEventListener('change', sync);
+    sync();
+})();
 </script>
 
 @endsection
