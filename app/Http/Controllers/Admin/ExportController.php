@@ -296,7 +296,7 @@ XML;
             })->join(', ');
 
             $exp = $u->experiences->map(fn($e) =>
-                $e->position.' di '.$e->company.($e->is_current ? ' (sekarang)':'')
+                $e->title.' di '.$e->company.($e->is_current ? ' (sekarang)':'')
             )->join(' | ');
 
             $edu = $u->educations->map(fn($e) =>

@@ -24,47 +24,78 @@ class QuestionnaireController extends Controller
 
     public function answer(Request $r, $id)
     {
-        $q    = Questionnaire::with('questions')->findOrFail($id);
+        $q    = Questionnaire::with('questions.options')->findOrFail($id);
         $user = auth()->user();
 
-        foreach ($q->questions as $question) {
-            // Skip jika sudah dijawab
-            $alreadyAnswered = QuestionnaireAnswer::where('user_id', $user->id)
-                ->where('question_id', $question->id)->exists();
-            if ($alreadyAnswered) continue;
+        // 1) Kuesioner yang sudah dinonaktifkan atau diarsipkan tidak boleh dijawab lagi
+        if (! $q->is_active || $q->archived_at) {
+            return back()->with('error', 'Kuesioner ini sudah ditutup dan tidak dapat diisi.');
+        }
+
+        // Pertanyaan yang sudah pernah dijawab dilewati (mencegah data ganda)
+        $answeredIds = QuestionnaireAnswer::where('user_id', $user->id)
+            ->whereIn('question_id', $q->questions->pluck('id'))
+            ->pluck('question_id')->unique()->all();
+        $pending = $q->questions->reject(fn ($qs) => in_array($qs->id, $answeredIds));
+
+        if ($pending->isEmpty()) {
+            return back()->with('error', 'Kamu sudah mengisi kuesioner ini.');
+        }
+
+        // 2) Semua pertanyaan yang belum dijawab wajib diisi
+        foreach ($q->questions->values() as $i => $question) {
+            if (in_array($question->id, $answeredIds)) continue;
+            $nomor    = $i + 1;
+            $validIds = $question->options->pluck('id')->all();
 
             if ($question->type === 'text') {
-                // Essay - satu record tanpa option_id
+                if (trim((string) $r->input("text_{$question->id}")) === '') {
+                    return back()->withInput()
+                        ->withErrors(["text_{$question->id}" => "Pertanyaan nomor {$nomor} wajib diisi."]);
+                }
+            } else {
+                $pilihan = array_filter((array) $r->input("q_{$question->id}", []));
+                $sah     = array_intersect(array_map('intval', $pilihan), $validIds);
+                if (empty($sah)) {
+                    return back()->withInput()
+                        ->withErrors(["q_{$question->id}" => "Pertanyaan nomor {$nomor} wajib dipilih."]);
+                }
+            }
+        }
+
+        // 3) Simpan jawaban sesuai tipe pertanyaan
+        foreach ($pending as $question) {
+            $validIds = $question->options->pluck('id')->all();
+
+            if ($question->type === 'text') {
+                // Esai - satu record tanpa option_id
                 QuestionnaireAnswer::create([
                     'user_id'     => $user->id,
                     'question_id' => $question->id,
                     'option_id'   => null,
-                    'answer_text' => $r->input("text_{$question->id}"),
+                    'answer_text' => trim($r->input("text_{$question->id}")),
                 ]);
-            } elseif ($question->type === 'multiple_choice') {
-                // Multiple choice - bisa pilih banyak, satu record per opsi
-                $selectedOptions = $r->input("q_{$question->id}", []);
-                if (!is_array($selectedOptions)) $selectedOptions = [$selectedOptions];
-                foreach ($selectedOptions as $optId) {
-                    if (!$optId) continue;
+            } else {
+                // Pilihan tunggal: satu record; pilihan ganda: satu record per opsi
+                $pilihan = array_map('intval', array_filter((array) $r->input("q_{$question->id}", [])));
+                $pilihan = array_values(array_intersect($pilihan, $validIds));
+                if ($question->type === 'single_choice') {
+                    $pilihan = array_slice($pilihan, 0, 1);
+                }
+                foreach ($pilihan as $optId) {
                     QuestionnaireAnswer::create([
                         'user_id'     => $user->id,
                         'question_id' => $question->id,
-                        'option_id'   => (int) $optId,
+                        'option_id'   => $optId,
                         'answer_text' => null,
                     ]);
                 }
-            } else {
-                // single_choice - satu record
-                $optId = $r->input("q_{$question->id}");
-                if (!$optId) continue;
-                QuestionnaireAnswer::create([
-                    'user_id'     => $user->id,
-                    'question_id' => $question->id,
-                    'option_id'   => (int) $optId,
-                    'answer_text' => null,
-                ]);
             }
+        }
+
+        // 4) Tandai bahwa alumni sudah mengisi kuesioner (dipakai filter broadcast)
+        if (! $user->has_filled_questionnaire) {
+            $user->forceFill(['has_filled_questionnaire' => true])->save();
         }
 
         // Notifikasi ke guru pembuat kuesioner
@@ -73,7 +104,7 @@ class QuestionnaireController extends Controller
             Notification::create([
                 'user_id' => $guru->id,
                 'title'   => 'Kuesioner Diisi',
-                'message' => auth()->user()->name . ' telah mengisi kuesioner "' . $q->title . '".',
+                'message' => $user->name . ' telah mengisi kuesioner "' . $q->title . '".',
                 'is_read' => false,
             ]);
         }

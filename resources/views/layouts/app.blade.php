@@ -471,6 +471,7 @@
         <main class="content-area">
             @if(session('success'))<div data-flash="success" data-msg="{{ session('success') }}" style="display:none"></div>@endif
             @if(session('error'))<div data-flash="error" data-msg="{{ session('error') }}" style="display:none"></div>@endif
+            @if(!session('error') && $errors->any())<div data-flash="error" data-msg="{{ $errors->first() }}" style="display:none"></div>@endif
             @yield('content')
         </main>
     </div>

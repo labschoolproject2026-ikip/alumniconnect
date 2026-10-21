@@ -103,7 +103,9 @@ class BroadcastController extends Controller
             $q->whereHas('class', fn ($c) => $c->where('angkatan_id', $r->angkatan_id));
         }
         if ($r->status === 'belum_kuesioner') {
-            $q->where('has_filled_questionnaire', false);
+            // Belum mengisi = penanda masih false DAN belum punya jawaban sama sekali
+            $q->where('has_filled_questionnaire', false)
+              ->whereDoesntHave('questionnaireAnswers');
         } elseif ($r->status === 'profil_belum') {
             $q->where(function ($w) {
                 $w->whereDoesntHave('profile')

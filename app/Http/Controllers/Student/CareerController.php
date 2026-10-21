@@ -40,7 +40,16 @@ class CareerController extends Controller
     // ── Pengalaman ───────────────────────────────────────────
     public function storeExperience(Request $r)
     {
-        $r->validate(['title'=>'required','type'=>'required|in:kerja,usaha,freelance,project','start_date'=>'nullable|date']);
+        $r->validate([
+            'title'      => 'required',
+            'type'       => 'required|in:kerja,usaha,freelance,project',
+            'start_date' => 'nullable|date',
+            // Tanggal selesai tidak boleh lebih awal dari tanggal mulai
+            'end_date'   => 'nullable|date|after_or_equal:start_date',
+        ], [
+            'title.required'          => 'Nama jabatan wajib diisi.',
+            'end_date.after_or_equal' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+        ]);
         AlumniExperience::create(array_merge($r->only(['title','company','type','start_date','end_date','description','portfolio_url']),['user_id'=>auth()->id(),'is_current'=>$r->boolean('is_current')]));
         return back()->with('success','Pengalaman berhasil ditambahkan.');
     }
