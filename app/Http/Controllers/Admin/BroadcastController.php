@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Broadcast;
 use App\Models\BroadcastRecipient;
+use App\Models\Notification;
 use App\Models\User;
 use App\Models\Jurusan;
 use App\Models\Angkatan;
@@ -67,6 +68,19 @@ class BroadcastController extends Controller
         ])->all();
         foreach (array_chunk($rows, 500) as $chunk) {
             BroadcastRecipient::insert($chunk);
+        }
+
+        // Notifikasi di website untuk setiap alumni penerima (proses 6.0 Kelola Notifikasi)
+        $notif = $recipients->map(fn ($u) => [
+            'user_id'    => $u->id,
+            'title'      => 'Pesan dari Sekolah',
+            'message'    => $r->subject,
+            'is_read'    => false,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->all();
+        foreach (array_chunk($notif, 500) as $chunk) {
+            Notification::insert($chunk);
         }
 
         // Kirim sebagian langsung untuk umpan balik instan; sisanya dikirim bertahap otomatis.
