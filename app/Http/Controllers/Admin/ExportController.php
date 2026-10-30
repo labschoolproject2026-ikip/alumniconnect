@@ -2,8 +2,12 @@
 namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\Jurusan;
+use App\Models\Angkatan;
+use App\Models\Classes;
 use App\Models\Questionnaire;
 use App\Models\QuestionnaireAnswer;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
@@ -211,10 +215,14 @@ XML;
     // HALAMAN EKSPOR
     // ════════════════════════════════════════════════
 
-    public function index()
+    public function index(Request $r)
     {
         $totalSiswa  = User::where('role','student')->where('student_status','active')->count();
         $totalAlumni = User::where('role','student')->where('student_status','graduated')->count();
+
+        $jurusanList  = Jurusan::orderBy('name')->get();
+        $angkatanList = Angkatan::orderByDesc('tahun')->get();
+        $classesList  = Classes::orderBy('name')->get();
 
         $kuesioners = Questionnaire::withCount('questions')
             ->addSelect(DB::raw('(
@@ -226,40 +234,102 @@ XML;
             ->orderByDesc('created_at')
             ->get();
 
-        return view('admin.export', compact('totalSiswa','totalAlumni','kuesioners'));
+        return view('admin.export', compact(
+            'totalSiswa','totalAlumni','kuesioners',
+            'jurusanList','angkatanList','classesList'
+        ));
+    }
+
+    /**
+     * Kembalikan array label filter yang dipakai untuk nama file & tampilan.
+     * Semua opsional: kosong = semua data.
+     */
+    private function exportFilterLabels(Request $r): array
+    {
+        $jurusanId = $r->filled('jurusan_id') ? (int) $r->jurusan_id : null;
+        $kelasId   = $r->filled('classes_id') ? (int) $r->classes_id : null;
+        $angkatanId = $r->filled('angkatan_id') ? (int) $r->angkatan_id : null;
+
+        return [
+            'jurusan'  => $jurusanId ? optional(Jurusan::find($jurusanId))->name : null,
+            'kelas'    => $kelasId   ? optional(Classes::find($kelasId))->name : null,
+            'angkatan' => $angkatanId ? optional(Angkatan::find($angkatanId))->tahun : null,
+        ];
+    }
+
+    private function exportFilename(string $prefix, array $filter): string
+    {
+        $parts = [$prefix];
+        foreach ($filter as $v) {
+            if ($v) {
+                $parts[] = preg_replace('/[^A-Za-z0-9]+/', '_', (string) $v);
+            }
+        }
+        $parts[] = date('Ymd');
+        return implode('_', $parts).'.xlsx';
+    }
+
+    /**
+     * Jika ada filter yang diisi tapi hasil query 0 baris, redirect balik
+     * dengan pesan error. Jika tidak ada filter (unduh semua), lanjut
+     * meski kosong — ekspor tetap sah.
+     */
+    private function assertFilterHasResults(int $count, Request $r): void
+    {
+        if ($count === 0 && ($r->filled('jurusan_id') || $r->filled('classes_id') || $r->filled('angkatan_id'))) {
+            $filterDesc = [];
+            if ($r->filled('classes_id')) {
+                $filterDesc[] = 'kelas: ' . optional(Classes::find($r->classes_id))->name;
+            }
+            if (! $r->filled('classes_id')) {
+                if ($r->filled('jurusan_id'))  $filterDesc[] = 'jurusan: ' . optional(Jurusan::find($r->jurusan_id))->name;
+                if ($r->filled('angkatan_id')) $filterDesc[] = 'angkatan: ' . optional(Angkatan::find($r->angkatan_id))->tahun;
+            }
+            throw new \Illuminate\Http\Exceptions\HttpResponseException(
+                back()->with('error', 'Tidak ada data untuk filter ' . implode(', ', $filterDesc) . '. Coba pilih filter lain atau unduh tanpa filter.')
+            );
+        }
     }
 
     // ════════════════════════════════════════════════
     // EKSPOR SISWA AKTIF
     // ════════════════════════════════════════════════
 
-    public function exportSiswa(): Response
+    public function exportSiswa(Request $r): Response
     {
         $headers   = ['No','Nama Lengkap','Email','Jurusan','Angkatan','Kelas','Tanggal Daftar'];
         $colWidths = [5, 30, 32, 28, 12, 15, 18];
-        $rows      = [];
-        $no        = 1;
 
-        User::with('class.jurusan','class.angkatan')
+        $filter = $this->exportFilterLabels($r);
+
+        $rows = User::with('class.jurusan','class.angkatan')
             ->where('role','student')
             ->where('student_status','active')
+            ->when($r->filled('classes_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('id', $r->classes_id)))
+            ->when(! $r->filled('classes_id') && $r->filled('jurusan_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('jurusan_id', $r->jurusan_id)))
+            ->when(! $r->filled('classes_id') && $r->filled('angkatan_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('angkatan_id', $r->angkatan_id)))
             ->orderBy('name')
-            ->get()
-            ->each(function($u) use (&$rows, &$no) {
-                $rows[] = [
-                    $no++,
-                    $u->name,
-                    $u->email,
-                    $u->class->jurusan->name ?? '-',
-                    $u->class->angkatan->tahun ?? '-',
-                    $u->class->name ?? '-',
-                    $u->created_at->format('d/m/Y'),
-                ];
-            });
+            ->get();
+
+        $this->assertFilterHasResults($rows->count(), $r);
+
+        $exportRows = [];
+        $no = 1;
+        $rows->each(function($u) use (&$exportRows, &$no) {
+            $exportRows[] = [
+                $no++,
+                $u->name,
+                $u->email,
+                $u->class->jurusan->name ?? '-',
+                $u->class->angkatan->tahun ?? '-',
+                $u->class->name ?? '-',
+                $u->created_at->format('d/m/Y'),
+            ];
+        });
 
         return $this->xlsxResponse(
-            'Data_Siswa_Aktif_'.date('Ymd').'.xlsx',
-            $this->buildXlsx('Siswa Aktif', $headers, $rows, $colWidths)
+            $this->exportFilename('Data_Siswa_Aktif', $filter),
+            $this->buildXlsx('Siswa Aktif', $headers, $exportRows, $colWidths)
         );
     }
 
@@ -267,7 +337,7 @@ XML;
     // EKSPOR ALUMNI
     // ════════════════════════════════════════════════
 
-    public function exportAlumni(): Response
+    public function exportAlumni(Request $r): Response
     {
         $headers = [
             'No','Nama Lengkap','Email','Jurusan','Angkatan','Kelas',
@@ -275,10 +345,10 @@ XML;
             'Pengalaman Kerja','Pendidikan Lanjutan',
         ];
         $colWidths = [5, 30, 32, 28, 12, 15, 20, 16, 40, 40];
-        $rows      = [];
-        $no        = 1;
 
-        User::with([
+        $filter = $this->exportFilterLabels($r);
+
+        $users = User::with([
             'class.jurusan','class.angkatan',
             'alumniStatuses' => fn($q) => $q->where('is_active',true),
             'alumniStatuses.status',
@@ -287,9 +357,17 @@ XML;
         ])
         ->where('role','student')
         ->where('student_status','graduated')
+        ->when($r->filled('classes_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('id', $r->classes_id)))
+        ->when(! $r->filled('classes_id') && $r->filled('jurusan_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('jurusan_id', $r->jurusan_id)))
+        ->when(! $r->filled('classes_id') && $r->filled('angkatan_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('angkatan_id', $r->angkatan_id)))
         ->orderBy('name')
-        ->get()
-        ->each(function($u) use (&$rows, &$no) {
+        ->get();
+
+        $this->assertFilterHasResults($users->count(), $r);
+
+        $exportRows = [];
+        $no = 1;
+        $users->each(function($u) use (&$exportRows, &$no) {
             $statuses = $u->alumniStatuses->map(function($as) {
                 return $as->status->name === 'Lainnya' && $as->custom_status
                     ? $as->custom_status : $as->status->name;
@@ -303,7 +381,7 @@ XML;
                 $e->degree.' '.$e->major.' - '.$e->institution
             )->join(' | ');
 
-            $rows[] = [
+            $exportRows[] = [
                 $no++, $u->name, $u->email,
                 $u->class->jurusan->name ?? '-',
                 $u->class->angkatan->tahun ?? '-',
@@ -316,14 +394,44 @@ XML;
         });
 
         return $this->xlsxResponse(
-            'Data_Alumni_'.date('Ymd').'.xlsx',
-            $this->buildXlsx('Data Alumni', $headers, $rows, $colWidths)
+            $this->exportFilename('Data_Alumni', $filter),
+            $this->buildXlsx('Data Alumni', $headers, $exportRows, $colWidths)
         );
     }
 
     // ════════════════════════════════════════════════
     // EKSPOR HASIL KUESIONER
     // ════════════════════════════════════════════════
+
+    // ═════════════════════════════════════════════════
+    // COUNT DATA UNTUK FILTER (AJAX)
+    // ═════════════════════════════════════════════════
+
+    public function countSiswa(Request $r): \Illuminate\Http\JsonResponse
+    {
+        $count = User::where('role','student')
+            ->where('student_status','active')
+            ->when($r->filled('classes_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('id', $r->classes_id)))
+            ->when(! $r->filled('classes_id') && $r->filled('jurusan_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('jurusan_id', $r->jurusan_id)))
+            ->when(! $r->filled('classes_id') && $r->filled('angkatan_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('angkatan_id', $r->angkatan_id)))
+            ->count();
+        return response()->json(['count' => $count]);
+    }
+
+    public function countAlumni(Request $r): \Illuminate\Http\JsonResponse
+    {
+        $count = User::where('role','student')
+            ->where('student_status','graduated')
+            ->when($r->filled('classes_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('id', $r->classes_id)))
+            ->when(! $r->filled('classes_id') && $r->filled('jurusan_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('jurusan_id', $r->jurusan_id)))
+            ->when(! $r->filled('classes_id') && $r->filled('angkatan_id'), fn($q) => $q->whereHas('class', fn($c) => $c->where('angkatan_id', $r->angkatan_id)))
+            ->count();
+        return response()->json(['count' => $count]);
+    }
+
+    // ══════════════════════════════════════════════════
+    // EKSPOR HASIL KUESIONER
+    // ══════════════════════════════════════════════════
 
     public function exportKuesioner(int $id): Response
     {

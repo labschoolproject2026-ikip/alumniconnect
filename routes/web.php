@@ -185,6 +185,8 @@ Route::middleware(['auth','role:admin'])->prefix('admin')->name('admin.')->group
     Route::get('/export',                [\App\Http\Controllers\Admin\ExportController::class,'index'])->name('export');
     Route::get('/export/siswa',          [\App\Http\Controllers\Admin\ExportController::class,'exportSiswa'])->name('export.siswa');
     Route::get('/export/alumni',         [\App\Http\Controllers\Admin\ExportController::class,'exportAlumni'])->name('export.alumni');
+    Route::get('/export/siswa/count',    [\App\Http\Controllers\Admin\ExportController::class,'countSiswa'])->name('export.siswa.count');
+    Route::get('/export/alumni/count',   [\App\Http\Controllers\Admin\ExportController::class,'countAlumni'])->name('export.alumni.count');
     Route::get('/export/kuesioner/{id}', [\App\Http\Controllers\Admin\ExportController::class,'exportKuesioner'])->name('export.kuesioner');
 
     Route::get('/jobs/{job}/applicants', [\App\Http\Controllers\JobController::class,'applicants']);

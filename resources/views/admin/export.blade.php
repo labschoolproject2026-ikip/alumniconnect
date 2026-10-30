@@ -16,10 +16,33 @@
                 </div>
             </div>
         </div>
-        <a href="{{ route('admin.export.siswa') }}"
-           style="display:inline-flex;align-items:center;gap:8px;background:#2563EB;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap">
-            <i class="fa-solid fa-file-excel"></i> Ekspor Siswa
-        </a>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <select id="siswa-jurusan" class="inp" style="width:auto;min-width:170px;padding:8px 12px;font-size:12px">
+                <option value="">Semua Jurusan</option>
+                @foreach($jurusanList as $j)
+                    <option value="{{ $j->id }}">{{ $j->name }}</option>
+                @endforeach
+            </select>
+            <select id="siswa-kelas" class="inp" style="width:auto;min-width:150px;padding:8px 12px;font-size:12px">
+                <option value="">Semua Kelas</option>
+                @foreach($classesList as $c)
+                    <option value="{{ $c->id }}">{{ $c->name }}</option>
+                @endforeach
+            </select>
+            <select id="siswa-angkatan" class="inp" style="width:auto;min-width:130px;padding:8px 12px;font-size:12px">
+                <option value="">Semua Angkatan</option>
+                @foreach($angkatanList as $a)
+                    <option value="{{ $a->id }}">{{ $a->tahun }}</option>
+                @endforeach
+            </select>
+            <a id="btn-siswa"
+               href="{{ route('admin.export.siswa') }}"
+               style="display:inline-flex;align-items:center;gap:8px;background:#2563EB;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap">
+                <i class="fa-solid fa-file-excel"></i> Ekspor Siswa
+            </a>
+        </div>
+        <div id="siswa-count" style="font-size:11px;color:#2563EB;font-weight:700;margin-left:8px"></div>
+        <div id="siswa-filter-info" style="font-size:11px;color:#64748B;font-style:italic;margin-left:8px"></div>
     </div>
 </div>
 
@@ -37,10 +60,33 @@
                 </div>
             </div>
         </div>
-        <a href="{{ route('admin.export.alumni') }}"
-           style="display:inline-flex;align-items:center;gap:8px;background:#7C3AED;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap">
-            <i class="fa-solid fa-file-excel"></i> Ekspor Alumni
-        </a>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <select id="alumni-jurusan" class="inp" style="width:auto;min-width:170px;padding:8px 12px;font-size:12px">
+                <option value="">Semua Jurusan</option>
+                @foreach($jurusanList as $j)
+                    <option value="{{ $j->id }}">{{ $j->name }}</option>
+                @endforeach
+            </select>
+            <select id="alumni-kelas" class="inp" style="width:auto;min-width:150px;padding:8px 12px;font-size:12px">
+                <option value="">Semua Kelas</option>
+                @foreach($classesList as $c)
+                    <option value="{{ $c->id }}">{{ $c->name }}</option>
+                @endforeach
+            </select>
+            <select id="alumni-angkatan" class="inp" style="width:auto;min-width:130px;padding:8px 12px;font-size:12px">
+                <option value="">Semua Angkatan</option>
+                @foreach($angkatanList as $a)
+                    <option value="{{ $a->id }}">{{ $a->tahun }}</option>
+                @endforeach
+            </select>
+            <a id="btn-alumni"
+               href="{{ route('admin.export.alumni') }}"
+               style="display:inline-flex;align-items:center;gap:8px;background:#7C3AED;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap">
+                <i class="fa-solid fa-file-excel"></i> Ekspor Alumni
+            </a>
+        </div>
+        <div id="alumni-count" style="font-size:11px;color:#2563ED;font-weight:700;margin-left:8px"></div>
+        <div id="alumni-filter-info" style="font-size:11px;color:#64748B;font-style:italic;margin-left:8px"></div>
     </div>
 </div>
 
@@ -85,4 +131,61 @@
     </div>
     @endforelse
 </div>
+
+<script>
+function buildUrl(base, jurusanEl, kelasEl, angkatanEl, infoEl) {
+    const params = new URLSearchParams();
+    if (jurusanEl.value) params.set('jurusan_id', jurusanEl.value);
+    if (kelasEl.value)   params.set('classes_id', kelasEl.value);
+    if (angkatanEl.value) params.set('angkatan_id', angkatanEl.value);
+
+    const label = [];
+    if (jurusanEl.options[jurusanEl.selectedIndex]?.text && jurusanEl.value) label.push('Jurusan: '+jurusanEl.options[jurusanEl.selectedIndex].text);
+    if (kelasEl.options[kelasEl.selectedIndex]?.text && kelasEl.value) label.push('Kelas: '+kelasEl.options[kelasEl.selectedIndex].text);
+    if (angkatanEl.options[angkatanEl.selectedIndex]?.text && angkatanEl.value) label.push('Angkatan: '+angkatanEl.options[angkatanEl.selectedIndex].text);
+
+    const url = base + (params.toString() ? '?'+params.toString() : '');
+    infoEl.textContent = label.length ? 'Filter aktif: '+label.join(' · ') : 'Filter: semua data';
+    return url;
+}
+
+// Hitung data sesuai filter via AJAX, tampilkan di halaman sebelum klik Ekspor
+async function fetchCount(url, countEl) {
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        countEl.textContent = data.count + ' data';
+    } catch (e) {
+        countEl.textContent = '? data';
+    }
+}
+
+function initExport(btnId, jurusanId, kelasId, angkatanId, infoId, countId, countUrl) {
+    const btn   = document.getElementById(btnId);
+    const ju    = document.getElementById(jurusanId);
+    const kl    = document.getElementById(kelasId);
+    const an    = document.getElementById(angkatanId);
+    const info  = document.getElementById(infoId);
+    const count = document.getElementById(countId);
+    const base  = btn.getAttribute('href');
+    if (!btn || !ju || !kl || !an || !info || !count || !base) return;
+
+    const refresh = () => {
+        btn.href = buildUrl(base, ju, kl, an, info);
+        const params = new URLSearchParams();
+        if (ju.value) params.set('jurusan_id', ju.value);
+        if (kl.value) params.set('classes_id', kl.value);
+        if (an.value) params.set('angkatan_id', an.value);
+        fetchCount(countUrl + (params.toString() ? '?' + params.toString() : ''), count);
+    };
+
+    ju.addEventListener('change', refresh);
+    kl.addEventListener('change', refresh);
+    an.addEventListener('change', refresh);
+    refresh();
+}
+
+initExport('btn-siswa',   'siswa-jurusan',   'siswa-kelas',   'siswa-angkatan',   'siswa-filter-info',   'siswa-count',   '{{ route("admin.export.siswa.count") }}');
+initExport('btn-alumni',  'alumni-jurusan',  'alumni-kelas',  'alumni-angkatan',  'alumni-filter-info',  'alumni-count',  '{{ route("admin.export.alumni.count") }}');
+</script>
 @endsection
