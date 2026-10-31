@@ -18,7 +18,14 @@
                            Buka AlumniConnect
                         </a>
                     </div>
-                    <div style="font-size:12px;color:#94a3b8;line-height:1.6;">Email ini dikirim melalui sistem AlumniConnect SMK Labschool UNESA 1 Surabaya. Silakan masuk untuk memperbarui data alumni Anda.</div>
+                    <div style="font-size:12px;color:#94a3b8;line-height:1.6;">
+                        Email ini dikirim melalui sistem AlumniConnect SMK Labschool UNESA 1 Surabaya.
+                        @if(($penerima ?? 'alumni') === 'alumni')
+                            Silakan masuk untuk memperbarui data alumni Anda.
+                        @else
+                            Silakan masuk untuk melihat informasi terbaru dari sekolah.
+                        @endif
+                    </div>
                 </td></tr>
                 <tr><td style="background:#f8fafc;padding:14px 28px;border-top:1px solid #e2e8f0;">
                     <div style="font-size:11px;color:#94a3b8;">© {{ date('Y') }} AlumniConnect · SMK Labschool UNESA 1 Surabaya</div>

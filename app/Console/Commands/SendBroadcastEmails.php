@@ -33,7 +33,7 @@ class SendBroadcastEmails extends Command
     private function kirim(int $limit): int
     {
 
-        $pending = BroadcastRecipient::with('broadcast')
+        $pending = BroadcastRecipient::with(['broadcast', 'user'])
             ->where('status', 'pending')
             ->orderBy('id')
             ->limit($limit)
@@ -48,10 +48,17 @@ class SendBroadcastEmails extends Command
         foreach ($pending as $rec) {
             if (! $rec->broadcast) { $rec->update(['status' => 'failed', 'error' => 'Broadcast induk tidak ditemukan.']); $failed++; continue; }
             try {
+                // Teks penutup email menyesuaikan penerima: hanya alumni yang diminta
+                // memperbarui data alumni; guru/siswa mendapat kalimat umum.
+                $isAlumni = $rec->user
+                    && $rec->user->role === 'student'
+                    && $rec->user->student_status === 'graduated';
+
                 Mail::to($rec->email)->send(new BroadcastMail(
-                    judul: $rec->broadcast->subject,
-                    isi:   $rec->broadcast->message,
-                    nama:  $rec->name ?: 'Alumni',
+                    judul:    $rec->broadcast->subject,
+                    isi:      $rec->broadcast->message,
+                    nama:     $rec->name ?: 'Pengguna AlumniConnect',
+                    penerima: $isAlumni ? 'alumni' : 'umum',
                 ));
                 $rec->update(['status' => 'sent', 'sent_at' => now(), 'error' => null]);
                 $sent++;

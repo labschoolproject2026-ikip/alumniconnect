@@ -178,6 +178,7 @@ Route::middleware(['auth','role:admin'])->prefix('admin')->name('admin.')->group
     Route::resource('/announcements', \App\Http\Controllers\Admin\AnnouncementController::class);
     Route::get('/broadcast',                [\App\Http\Controllers\Admin\BroadcastController::class, 'index'])->name('broadcast');
     Route::get('/broadcast/count',          [\App\Http\Controllers\Admin\BroadcastController::class, 'count'])->name('broadcast.count');
+    Route::get('/broadcast/search',         [\App\Http\Controllers\Admin\BroadcastController::class, 'search'])->name('broadcast.search');
     Route::post('/broadcast',               [\App\Http\Controllers\Admin\BroadcastController::class, 'send'])->name('broadcast.send');
     Route::delete('/broadcast-clear',       [\App\Http\Controllers\Admin\BroadcastController::class, 'destroyAll'])->name('broadcast.clear');
     Route::delete('/broadcast/{broadcast}', [\App\Http\Controllers\Admin\BroadcastController::class, 'destroy'])->name('broadcast.destroy');

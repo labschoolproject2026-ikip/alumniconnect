@@ -11,10 +11,14 @@ class BroadcastMail extends Mailable
 {
     use Queueable, SerializesModels;
 
+    /**
+     * @param string $penerima  'alumni' atau 'umum' — dipakai untuk memilih teks penutup di email.
+     */
     public function __construct(
         public string $judul,
         public string $isi,
         public string $nama,
+        public string $penerima = 'umum',
     ) {}
 
     public function envelope(): Envelope

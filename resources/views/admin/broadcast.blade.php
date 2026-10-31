@@ -4,11 +4,18 @@
 
 <style>
 @media (max-width: 767px) { .bc-grid, .bc-outer { grid-template-columns: 1fr !important; } }
+.bc-mode-btn { flex:1; padding:9px 12px; border-radius:10px; border:1.5px solid #E2E8F0; background:#fff; cursor:pointer; font-family:var(--ff); font-size:12px; font-weight:700; color:#64748B; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; }
+.bc-mode-btn.on { border-color:#0F2744; background:#0F2744; color:#fff; }
+.bc-pick { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+.bc-pick:hover { background:#F8FAFC; }
+.bc-pick.sel { background:#EFF6FF; border-color:#BFDBFE; }
+.bc-chip { display:inline-flex; align-items:center; gap:6px; background:#EFF6FF; border:1px solid #BFDBFE; color:#1D4ED8; font-size:11px; font-weight:700; border-radius:999px; padding:3px 6px 3px 10px; }
+.bc-chip button { background:none; border:none; color:#1D4ED8; cursor:pointer; font-size:12px; line-height:1; padding:2px; }
 </style>
 
 <div style="margin-bottom:16px">
-    <div style="font-size:16px;font-weight:800;color:#0F172A">Broadcast Email ke Alumni</div>
-    <div style="font-size:12px;color:#94A3B8">Kirim pesan ke alumni — terutama yang belum aktif — melalui email. Pilih filter untuk membatasi penerima.</div>
+    <div style="font-size:16px;font-weight:800;color:#0F172A">Broadcast Email</div>
+    <div style="font-size:12px;color:#94A3B8">Kirim pesan ke alumni, siswa aktif, guru, atau admin melalui email dan notifikasi di website.</div>
 </div>
 
 <div class="bc-outer" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
@@ -18,6 +25,7 @@
         <div class="card">
             <form method="POST" action="/admin/broadcast" id="bcForm">
                 @csrf
+                <input type="hidden" name="mode" id="bcMode" value="{{ old('mode','filter') }}">
 
                 <div style="font-size:13px;font-weight:800;margin-bottom:12px">Tulis Pesan</div>
 
@@ -30,30 +38,77 @@
                     <textarea class="inp" name="message" rows="6" required maxlength="5000" style="resize:vertical;font-size:13px" placeholder="Tulis pesanmu di sini. Gunakan baris baru untuk paragraf.">{{ old('message') }}</textarea>
                 </div>
 
-                <div style="font-size:13px;font-weight:800;margin:6px 0 12px">Filter Penerima</div>
-                <div class="bc-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-                    <div>
-                        <label class="lbl">Jurusan</label>
-                        <select class="inp" name="jurusan_id" onchange="refreshCount()">
-                            <option value="">Semua Jurusan</option>
-                            @foreach($jurusan as $j)<option value="{{ $j->id }}" {{ old('jurusan_id')==$j->id?'selected':'' }}>{{ $j->name }}</option>@endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="lbl">Angkatan</label>
-                        <select class="inp" name="angkatan_id" onchange="refreshCount()">
-                            <option value="">Semua Angkatan</option>
-                            @foreach($angkatan as $a)<option value="{{ $a->id }}" {{ old('angkatan_id')==$a->id?'selected':'' }}>{{ $a->tahun }}</option>@endforeach
-                        </select>
-                    </div>
-                </div>
-                <div style="margin-bottom:14px">
-                    <label class="lbl">Status Keaktifan</label>
-                    <select class="inp" name="status" onchange="refreshCount()">
-                        <option value="semua">Semua alumni</option>
-                        <option value="belum_kuesioner" {{ old('status')=='belum_kuesioner'?'selected':'' }}>Belum mengisi kuesioner</option>
-                        <option value="profil_belum" {{ old('status')=='profil_belum'?'selected':'' }}>Profil belum lengkap</option>
+                <div style="font-size:13px;font-weight:800;margin:6px 0 12px">Penerima</div>
+
+                {{-- JENIS PENERIMA (berlaku untuk kedua mode) --}}
+                <div style="margin-bottom:10px">
+                    <label class="lbl">Jenis Penerima</label>
+                    <select class="inp" name="role_type" id="bcRoleType" onchange="onRoleTypeChange()">
+                        @foreach($tipe as $key => $label)
+                            <option value="{{ $key }}" {{ old('role_type','alumni')==$key?'selected':'' }}>{{ $label }}</option>
+                        @endforeach
                     </select>
+                </div>
+
+                {{-- MODE --}}
+                <div style="display:flex;gap:8px;margin-bottom:12px">
+                    <button type="button" class="bc-mode-btn" id="bcModeFilter" onclick="setMode('filter')">
+                        <i class="fa-solid fa-filter"></i> Filter Massal
+                    </button>
+                    <button type="button" class="bc-mode-btn" id="bcModeManual" onclick="setMode('manual')">
+                        <i class="fa-solid fa-list-check"></i> Pilih Manual
+                    </button>
+                </div>
+
+                {{-- PANEL FILTER MASSAL --}}
+                <div id="bcPanelFilter">
+                    <div class="bc-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+                        <div>
+                            <label class="lbl">Jurusan</label>
+                            <select class="inp" name="jurusan_id" id="bcJurusan" onchange="refreshCount()">
+                                <option value="">Semua Jurusan</option>
+                                @foreach($jurusan as $j)<option value="{{ $j->id }}" {{ old('jurusan_id')==$j->id?'selected':'' }}>{{ $j->name }}</option>@endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Angkatan</label>
+                            <select class="inp" name="angkatan_id" id="bcAngkatan" onchange="refreshCount()">
+                                <option value="">Semua Angkatan</option>
+                                @foreach($angkatan as $a)<option value="{{ $a->id }}" {{ old('angkatan_id')==$a->id?'selected':'' }}>{{ $a->tahun }}</option>@endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div style="margin-bottom:10px">
+                        <label class="lbl">Status Keaktifan</label>
+                        <select class="inp" name="status" id="bcStatus" onchange="refreshCount()">
+                            <option value="semua">Semua</option>
+                            <option value="belum_kuesioner" {{ old('status')=='belum_kuesioner'?'selected':'' }}>Belum mengisi kuesioner</option>
+                            <option value="profil_belum" {{ old('status')=='profil_belum'?'selected':'' }}>Profil belum lengkap</option>
+                        </select>
+                        <div id="bcStatusNote" style="display:none;font-size:11px;color:#94A3B8;margin-top:4px;font-style:italic">
+                            Status keaktifan hanya berlaku untuk alumni dan siswa aktif.
+                        </div>
+                    </div>
+                    <div style="font-size:11px;color:#94A3B8;margin-bottom:14px;font-style:italic" id="bcFilterNote"></div>
+                </div>
+
+                {{-- PANEL PILIH MANUAL --}}
+                <div id="bcPanelManual" style="display:none;margin-bottom:14px">
+                    <div style="position:relative;margin-bottom:8px">
+                        <input class="inp" id="bcSearch" autocomplete="off" placeholder="Cari nama atau email…" oninput="debouncedSearch()" style="padding-left:34px">
+                        <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94A3B8;font-size:12px"></i>
+                    </div>
+
+                    <div id="bcResults" style="max-height:230px;overflow-y:auto;border:1px solid #E2E8F0;border-radius:10px;padding:4px">
+                        <div style="padding:16px;text-align:center;font-size:12px;color:#94A3B8">Ketik untuk mencari penerima…</div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">
+                        <span style="font-size:11px;color:#64748B;font-weight:700">Terpilih: <span id="bcPickCount">0</span> orang</span>
+                        <button type="button" onclick="clearPicks()" style="background:none;border:none;font-size:11px;color:#EF4444;cursor:pointer;font-family:var(--ff);font-weight:600;padding:0">Kosongkan</button>
+                    </div>
+                    <div id="bcChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+                    <div id="bcPickInputs"></div>
                 </div>
 
                 <div style="display:flex;align-items:center;justify-content:space-between;background:#F1F5F9;border-radius:10px;padding:10px 14px;margin-bottom:14px">
@@ -101,35 +156,203 @@
 </div>
 
 <script>
-function refreshCount() {
-    var f = document.getElementById('bcForm');
-    var p = new URLSearchParams({
-        jurusan_id:  f.jurusan_id.value || '',
-        angkatan_id: f.angkatan_id.value || '',
-        status:      f.status.value || 'semua'
+var BC_SEARCH_URL = '{{ route("admin.broadcast.search") }}';
+var BC_COUNT_URL  = '{{ route("admin.broadcast.count") }}';
+
+// Peta "terpilih" → {id, name, email, role, student_status}
+// Diisi awal dari oldPicked (kalau submit sebelumnya gagal validasi).
+var picked = {};
+@json($oldPicked).forEach(function (u) { picked[u.id] = u; });
+
+var searchTimer = null;
+
+function form() { return document.getElementById('bcForm'); }
+function curMode() { return document.getElementById('bcMode').value; }
+function curType() { return document.getElementById('bcRoleType').value; }
+
+// Aturan jenis penerima — sama dengan baseQuery() di controller
+function matchesType(u, type) {
+    if (type === 'all')     return true;
+    if (type === 'teacher') return u.role === 'teacher';
+    if (u.role !== 'student') return false;
+    return type === 'alumni' ? u.student_status === 'graduated' : u.student_status !== 'graduated';
+}
+
+function isStudentScope(type) { return type === 'alumni' || type === 'student'; }
+
+function onRoleTypeChange() {
+    // Buang pilihan yang tidak cocok lagi dengan jenis penerima baru
+    Object.keys(picked).forEach(function (id) {
+        if (!matchesType(picked[id], curType())) delete picked[id];
     });
+    updateStatusField();
+    renderChips();
+
+    if (curMode() === 'manual') {
+        runSearch();   // daftar hasil ikut disaring ulang oleh server
+    } else {
+        refreshCount();
+    }
+}
+
+function updateStatusField() {
+    var scope = isStudentScope(curType());
+    var sel   = document.getElementById('bcStatus');
+    sel.disabled = !scope;
+    document.getElementById('bcStatusNote').style.display = scope ? 'none' : 'block';
+    document.getElementById('bcFilterNote').textContent = scope
+        ? ''
+        : 'Filter Jurusan/Angkatan hanya berlaku untuk penerima yang punya kelas.';
+}
+
+var lastResults = [];
+
+function renderResults(list) {
+    lastResults = list || [];
+    var box = document.getElementById('bcResults');
+
+    if (!lastResults.length) {
+        box.innerHTML = '<div style="padding:16px;text-align:center;font-size:12px;color:#94A3B8">Tidak ada penerima yang cocok.</div>';
+        return;
+    }
+
+    box.innerHTML = lastResults.map(function (u) {
+        var on = !!picked[u.id];
+        return '<label class="bc-pick' + (on ? ' sel' : '') + '" data-id="' + u.id + '">'
+             + '<input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="togglePick(' + u.id + ')" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">'
+             + '<span style="min-width:0;flex:1">'
+             + '<span style="display:block;font-size:12px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(u.name) + '</span>'
+             + '<span style="display:block;font-size:11px;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(u.email) + '</span>'
+             + '</span>'
+             + '<span style="font-size:10px;font-weight:700;color:#64748B;background:#F1F5F9;border-radius:5px;padding:2px 6px;white-space:nowrap;flex-shrink:0">' + esc(u.label) + '</span>'
+             + '</label>';
+    }).join('');
+}
+
+function togglePick(id) {
+    var u = lastResults.filter(function (x) { return x.id === id; })[0];
+    if (picked[id]) {
+        delete picked[id];
+    } else if (u) {
+        picked[id] = u;
+    }
+    renderResults(lastResults);
+    renderChips();
+    refreshCount();
+}
+
+function removePick(id) {
+    delete picked[id];
+    renderResults(lastResults);
+    renderChips();
+    refreshCount();
+}
+
+function clearPicks() {
+    picked = {};
+    renderResults(lastResults);
+    renderChips();
+    refreshCount();
+}
+
+function renderChips() {
+    var ids    = Object.keys(picked);
+    var chips  = document.getElementById('bcChips');
+    var inputs = document.getElementById('bcPickInputs');
+
+    document.getElementById('bcPickCount').textContent = ids.length;
+
+    chips.innerHTML = ids.map(function (id) {
+        return '<span class="bc-chip">' + esc(picked[id].name)
+             + '<button type="button" title="Hapus" onclick="removePick(' + id + ')">&times;</button></span>';
+    }).join('');
+
+    inputs.innerHTML = ids.map(function (id) {
+        return '<input type="hidden" name="user_ids[]" value="' + id + '">';
+    }).join('');
+}
+
+function debouncedSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 300);
+}
+
+function runSearch() {
+    var term = document.getElementById('bcSearch').value.trim();
+    var p = new URLSearchParams({ q: term, role_type: curType() });
+
+    fetch(BC_SEARCH_URL + '?' + p.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+            if (!d) { renderResults([]); return; }
+            renderResults(d.data);
+        })
+        .catch(function () { renderResults([]); });
+}
+
+function setMode(mode) {
+    document.getElementById('bcMode').value = mode;
+    document.getElementById('bcPanelFilter').style.display = mode === 'manual' ? 'none' : 'block';
+    document.getElementById('bcPanelManual').style.display = mode === 'manual' ? 'block' : 'none';
+    document.getElementById('bcModeFilter').classList.toggle('on', mode !== 'manual');
+    document.getElementById('bcModeManual').classList.toggle('on', mode === 'manual');
+
+    renderChips();
+    if (mode === 'manual' && !lastResults.length) { runSearch(); }
+    refreshCount();
+}
+
+function refreshCount() {
     var el = document.getElementById('bcCount');
     el.textContent = '…';
-    fetch('/admin/broadcast/count?' + p.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-        .then(function(r){ return r.ok ? r.json() : null; })
-        .then(function(d){ el.textContent = d ? (d.count + ' alumni') : '—'; })
-        .catch(function(){ el.textContent = '—'; });
+
+    var p = new URLSearchParams({
+        mode:        curMode(),
+        role_type:   curType(),
+        jurusan_id:  document.getElementById('bcJurusan').value || '',
+        angkatan_id: document.getElementById('bcAngkatan').value || '',
+        status:      document.getElementById('bcStatus').disabled ? 'semua' : (document.getElementById('bcStatus').value || 'semua')
+    });
+
+    if (curMode() === 'manual') {
+        Object.keys(picked).forEach(function (id) { p.append('user_ids[]', id); });
+    }
+
+    fetch(BC_COUNT_URL + '?' + p.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { el.textContent = d ? (d.count + ' penerima') : '—'; })
+        .catch(function () { el.textContent = '—'; });
 }
+
 function confirmSend() {
-    var f = document.getElementById('bcForm');
+    var f = form();
     if (!f.subject.value.trim() || !f.message.value.trim()) {
         showConfirm({ type:'info', title:'Lengkapi pesan', message:'Judul dan isi pesan wajib diisi dulu.', confirmText:'OK' });
         return;
     }
+    if (curMode() === 'manual' && !Object.keys(picked).length) {
+        showConfirm({ type:'info', title:'Belum ada penerima', message:'Pilih minimal satu penerima dulu, atau ganti ke mode Filter Massal.', confirmText:'OK' });
+        return;
+    }
+
     var n = document.getElementById('bcCount').textContent;
     showConfirm({
         type:'warning',
         title:'Kirim Broadcast?',
-        message:'Email akan dikirim ke ' + n + ' sesuai filter. Lanjutkan?',
+        message:'Email dan notifikasi akan dikirim ke ' + n + ' (' + document.getElementById('bcRoleType').selectedOptions[0].text + '). Lanjutkan?',
         confirmText:'Ya, Kirim',
         callback:function(){ f.submit(); }
     });
 }
-refreshCount();
+
+function esc(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// ── Inisialisasi ──
+updateStatusField();
+setMode(@json(old('mode','filter')));
 </script>
 @endsection
