@@ -3,14 +3,30 @@
 @section('content')
 
 <style>
-@media (max-width: 767px) { .bc-grid, .bc-outer { grid-template-columns: 1fr !important; } }
-.bc-mode-btn { flex:1; padding:9px 12px; border-radius:10px; border:1.5px solid #E2E8F0; background:#fff; cursor:pointer; font-family:var(--ff); font-size:12px; font-weight:700; color:#64748B; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; }
+@media (max-width: 767px) {
+    .bc-grid, .bc-outer { grid-template-columns: 1fr !important; }
+    #bcResults { max-height: 45vh; }
+    .bc-pick { gap: 8px; padding: 7px 8px; }
+    .bc-tag { max-width: 38%; }
+}
+.bc-mode-btn { flex:1; min-width:0; padding:9px 12px; border-radius:10px; border:1.5px solid #E2E8F0; background:#fff; cursor:pointer; font-family:inherit; font-size:12px; font-weight:700; color:#64748B; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; }
 .bc-mode-btn.on { border-color:#0F2744; background:#0F2744; color:#fff; }
-.bc-pick { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+.bc-mode-btn i { flex-shrink:0; }
+
+/* Baris hasil pencarian: 3 kolom (checkbox, nama+email, label) yang tidak boleh melebar */
+.bc-pick { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; cursor:pointer; border:1px solid transparent; min-width:0; overflow:hidden; }
 .bc-pick:hover { background:#F8FAFC; }
 .bc-pick.sel { background:#EFF6FF; border-color:#BFDBFE; }
-.bc-chip { display:inline-flex; align-items:center; gap:6px; background:#EFF6FF; border:1px solid #BFDBFE; color:#1D4ED8; font-size:11px; font-weight:700; border-radius:999px; padding:3px 6px 3px 10px; }
-.bc-chip button { background:none; border:none; color:#1D4ED8; cursor:pointer; font-size:12px; line-height:1; padding:2px; }
+.bc-pick input { width:15px; height:15px; flex-shrink:0; cursor:pointer; margin:0; }
+.bc-pick-main { flex:1 1 auto; min-width:0; }
+.bc-pick-name { display:block; font-size:12px; font-weight:700; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bc-pick-mail { display:block; font-size:11px; color:#94A3B8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bc-tag { font-size:10px; font-weight:700; color:#64748B; background:#F1F5F9; border-radius:5px; padding:2px 6px; white-space:nowrap; flex:0 1 auto; min-width:0; max-width:45%; overflow:hidden; text-overflow:ellipsis; }
+
+/* Chip penerima terpilih: nama panjang dipangkas, tidak memaksa card melebar */
+.bc-chip { display:inline-flex; align-items:center; gap:6px; max-width:100%; min-width:0; background:#EFF6FF; border:1px solid #BFDBFE; color:#1D4ED8; font-size:11px; font-weight:700; border-radius:999px; padding:3px 6px 3px 10px; }
+.bc-chip-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bc-chip button { background:none; border:none; color:#1D4ED8; cursor:pointer; font-size:12px; line-height:1; padding:2px; flex-shrink:0; }
 </style>
 
 <div style="margin-bottom:16px">
@@ -53,10 +69,10 @@
                 {{-- MODE --}}
                 <div style="display:flex;gap:8px;margin-bottom:12px">
                     <button type="button" class="bc-mode-btn" id="bcModeFilter" onclick="setMode('filter')">
-                        <i class="fa-solid fa-filter"></i> Filter Massal
+                        <i class="fa-solid fa-filter"></i> <span>Filter Massal</span>
                     </button>
                     <button type="button" class="bc-mode-btn" id="bcModeManual" onclick="setMode('manual')">
-                        <i class="fa-solid fa-list-check"></i> Pilih Manual
+                        <i class="fa-solid fa-list-check"></i> <span>Pilih Manual</span>
                     </button>
                 </div>
 
@@ -99,7 +115,7 @@
                         <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94A3B8;font-size:12px"></i>
                     </div>
 
-                    <div id="bcResults" style="max-height:230px;overflow-y:auto;border:1px solid #E2E8F0;border-radius:10px;padding:4px">
+                    <div id="bcResults" style="max-height:230px;overflow-y:auto;overflow-x:hidden;border:1px solid #E2E8F0;border-radius:10px;padding:4px">
                         <div style="padding:16px;text-align:center;font-size:12px;color:#94A3B8">Ketik untuk mencari penerima…</div>
                     </div>
 
@@ -219,12 +235,12 @@ function renderResults(list) {
     box.innerHTML = lastResults.map(function (u) {
         var on = !!picked[u.id];
         return '<label class="bc-pick' + (on ? ' sel' : '') + '" data-id="' + u.id + '">'
-             + '<input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="togglePick(' + u.id + ')" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">'
-             + '<span style="min-width:0;flex:1">'
-             + '<span style="display:block;font-size:12px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(u.name) + '</span>'
-             + '<span style="display:block;font-size:11px;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(u.email) + '</span>'
+             + '<input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="togglePick(' + u.id + ')">'
+             + '<span class="bc-pick-main">'
+             + '<span class="bc-pick-name">' + esc(u.name) + '</span>'
+             + '<span class="bc-pick-mail">' + esc(u.email) + '</span>'
              + '</span>'
-             + '<span style="font-size:10px;font-weight:700;color:#64748B;background:#F1F5F9;border-radius:5px;padding:2px 6px;white-space:nowrap;flex-shrink:0">' + esc(u.label) + '</span>'
+             + '<span class="bc-tag" title="' + esc(u.label) + '">' + esc(u.label) + '</span>'
              + '</label>';
     }).join('');
 }
@@ -263,7 +279,7 @@ function renderChips() {
     document.getElementById('bcPickCount').textContent = ids.length;
 
     chips.innerHTML = ids.map(function (id) {
-        return '<span class="bc-chip">' + esc(picked[id].name)
+        return '<span class="bc-chip"><span class="bc-chip-name" title="' + esc(picked[id].name) + '">' + esc(picked[id].name) + '</span>'
              + '<button type="button" title="Hapus" onclick="removePick(' + id + ')">&times;</button></span>';
     }).join('');
 
