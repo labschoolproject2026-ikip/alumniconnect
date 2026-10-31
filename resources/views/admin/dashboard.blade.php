@@ -25,13 +25,24 @@
 {{-- ── ROW 2: Bar Chart Jurusan + Bar Chart Angkatan ── --}}
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px" class="grid-2col">
 
-    {{-- Bar Chart: Siswa per Jurusan --}}
+    {{-- Bar Chart: Siswa per Jurusan — filter: Angkatan --}}
     <div class="card">
-        <div style="margin-bottom:16px">
-            <div style="font-size:13px;font-weight:800;color:#0F172A">Distribusi Siswa per Jurusan</div>
-            <div style="font-size:11px;color:#94A3B8;margin-top:2px">Perbandingan siswa aktif dan alumni lulus</div>
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:16px">
+            <div style="min-width:0">
+                <div style="font-size:13px;font-weight:800;color:#0F172A">Distribusi Siswa per Jurusan</div>
+                <div style="font-size:11px;color:#94A3B8;margin-top:2px">Perbandingan siswa aktif dan alumni lulus</div>
+            </div>
+            <select class="chart-filter" data-chart="jurusan" data-param="angkatan_id" aria-label="Filter angkatan diagram jurusan">
+                <option value="">Semua Angkatan</option>
+                @foreach($filterAngkatan as $a)
+                    <option value="{{ $a->id }}">{{ $a->tahun }}</option>
+                @endforeach
+            </select>
         </div>
-        <canvas id="chartJurusan" height="200"></canvas>
+        <div style="position:relative">
+            <canvas id="chartJurusan" height="200"></canvas>
+            <div class="chart-empty" id="emptyJurusan" hidden>Tidak ada data</div>
+        </div>
         <div style="display:flex;gap:14px;margin-top:12px">
             <div style="display:flex;align-items:center;gap:5px;font-size:10px;color:#64748B">
                 <div style="width:10px;height:10px;border-radius:2px;background:#2563EB"></div> Siswa Aktif
@@ -42,13 +53,24 @@
         </div>
     </div>
 
-    {{-- Bar Chart: Alumni per Angkatan --}}
+    {{-- Bar Chart: Alumni per Angkatan — filter: Jurusan --}}
     <div class="card">
-        <div style="margin-bottom:16px">
-            <div style="font-size:13px;font-weight:800;color:#0F172A">Alumni per Angkatan</div>
-            <div style="font-size:11px;color:#94A3B8;margin-top:2px">Jumlah alumni lulus per tahun angkatan</div>
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:16px">
+            <div style="min-width:0">
+                <div style="font-size:13px;font-weight:800;color:#0F172A">Alumni per Angkatan</div>
+                <div style="font-size:11px;color:#94A3B8;margin-top:2px">Jumlah alumni lulus per tahun angkatan</div>
+            </div>
+            <select class="chart-filter" data-chart="angkatan" data-param="jurusan_id" aria-label="Filter jurusan diagram angkatan">
+                <option value="">Semua Jurusan</option>
+                @foreach($filterJurusan as $j)
+                    <option value="{{ $j->id }}">{{ $j->name }}</option>
+                @endforeach
+            </select>
         </div>
-        <canvas id="chartAngkatan" height="200"></canvas>
+        <div style="position:relative">
+            <canvas id="chartAngkatan" height="200"></canvas>
+            <div class="chart-empty" id="emptyAngkatan" hidden>Tidak ada data</div>
+        </div>
         <div style="display:flex;gap:14px;margin-top:12px">
             <div style="display:flex;align-items:center;gap:5px;font-size:10px;color:#64748B">
                 <div style="width:10px;height:10px;border-radius:2px;background:#8B5CF6"></div> Alumni Lulus
@@ -63,48 +85,49 @@
 {{-- ── ROW 3: Doughnut Status + Doughnut Kelulusan + Statistik + Aksi ── --}}
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:14px" class="grid-4col">
 
-    {{-- Doughnut: Status Alumni --}}
+    {{-- Doughnut: Status Alumni — filter: Angkatan --}}
     <div class="card">
-        <div style="margin-bottom:14px">
-            <div style="font-size:13px;font-weight:800;color:#0F172A">Status Alumni</div>
-            <div style="font-size:11px;color:#94A3B8;margin-top:2px">Kondisi setelah lulus</div>
-        </div>
-        <canvas id="chartStatus" height="200"></canvas>
-        <div style="margin-top:12px">
-            @php $stColors=['#10B981','#2563EB','#F59E0B','#94A3B8']; @endphp
-            @foreach($statusData as $i => $sd)
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
-                <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:#64748B">
-                    <div style="width:8px;height:8px;border-radius:50%;background:{{ $stColors[$i % 4] }}"></div>
-                    {{ $sd['name'] }}
-                </div>
-                <span style="font-size:10px;font-weight:700;color:#0F172A">{{ $sd['count'] }}</span>
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:14px">
+            <div style="min-width:0">
+                <div style="font-size:13px;font-weight:800;color:#0F172A">Status Alumni</div>
+                <div style="font-size:11px;color:#94A3B8;margin-top:2px">Kondisi setelah lulus</div>
             </div>
-            @endforeach
+            <select class="chart-filter" data-chart="status" data-param="angkatan_id" aria-label="Filter angkatan diagram status alumni">
+                <option value="">Semua</option>
+                @foreach($filterAngkatan as $a)
+                    <option value="{{ $a->id }}">{{ $a->tahun }}</option>
+                @endforeach
+            </select>
         </div>
+        <div style="position:relative">
+            <canvas id="chartStatus" height="200"></canvas>
+            <div class="chart-empty" id="emptyStatus" hidden>Tidak ada data</div>
+        </div>
+        <div style="margin-top:12px" id="legendStatus"></div>
     </div>
 
-    {{-- Doughnut: Tingkat Kelulusan --}}
+    {{-- Doughnut: Tingkat Kelulusan — filter: Jurusan --}}
     <div class="card">
-        <div style="margin-bottom:14px">
-            <div style="font-size:13px;font-weight:800;color:#0F172A">Tingkat Kelulusan</div>
-            <div style="font-size:11px;color:#94A3B8;margin-top:2px">Komposisi status siswa</div>
-        </div>
-        <canvas id="chartKelulusan" height="200"></canvas>
-        <div style="margin-top:12px">
-            @foreach([['#10B981','Lulus',$graduated],['#2563EB','Aktif',$active],['#E2E8F0','Lainnya',$others]] as [$clr,$lbl,$val])
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
-                <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:#64748B">
-                    <div style="width:8px;height:8px;border-radius:50%;background:{{ $clr }}"></div>
-                    {{ $lbl }}
-                </div>
-                <span style="font-size:10px;font-weight:700;color:#0F172A">{{ $val }}</span>
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:14px">
+            <div style="min-width:0">
+                <div style="font-size:13px;font-weight:800;color:#0F172A">Tingkat Kelulusan</div>
+                <div style="font-size:11px;color:#94A3B8;margin-top:2px">Komposisi status siswa</div>
             </div>
-            @endforeach
+            <select class="chart-filter" data-chart="kelulusan" data-param="jurusan_id" aria-label="Filter jurusan diagram tingkat kelulusan">
+                <option value="">Semua</option>
+                @foreach($filterJurusan as $j)
+                    <option value="{{ $j->id }}">{{ $j->name }}</option>
+                @endforeach
+            </select>
         </div>
+        <div style="position:relative">
+            <canvas id="chartKelulusan" height="200"></canvas>
+            <div class="chart-empty" id="emptyKelulusan" hidden>Tidak ada data</div>
+        </div>
+        <div style="margin-top:12px" id="legendKelulusan"></div>
     </div>
 
-    {{-- Statistik Platform --}}
+    {{-- Statistik Platform (tidak difilter — tidak punya dimensi angkatan/jurusan) --}}
     <div class="card">
         <div style="font-size:13px;font-weight:800;color:#0F172A;margin-bottom:14px">Statistik Platform</div>
         @foreach([
@@ -158,22 +181,30 @@ Chart.defaults.color       = '#94A3B8';
 const grid = { color: '#F1F5F9', drawBorder: false };
 const tick  = { color: '#64748B', font: { size: 10, weight: '600' } };
 
+const CHART_URL  = @json(route('admin.dashboard.chart'));
+const ST_COLORS  = ['#10B981','#2563EB','#F59E0B','#94A3B8'];
+const KEL_COLORS = ['#10B981','#2563EB','#E2E8F0'];
+
+const sum = arr => arr.reduce((a, b) => a + Number(b || 0), 0);
+
 // ── 1. Bar Chart Jurusan ──
-new Chart(document.getElementById('chartJurusan'), {
+let jurusanFull = @json($chartJurusan['fullLabels']);
+
+const chartJurusan = new Chart(document.getElementById('chartJurusan'), {
     type: 'bar',
     data: {
-        labels: @json($jurusanLabels),
+        labels: @json($chartJurusan['labels']),
         datasets: [
             {
                 label: 'Siswa Aktif',
-                data: @json($jurusanAktif),
+                data: @json($chartJurusan['aktif']),
                 backgroundColor: '#2563EB',
                 borderRadius: 6,
                 borderSkipped: false,
             },
             {
                 label: 'Alumni Lulus',
-                data: @json($jurusanLulus),
+                data: @json($chartJurusan['lulus']),
                 backgroundColor: '#10B981',
                 borderRadius: 6,
                 borderSkipped: false,
@@ -187,7 +218,7 @@ new Chart(document.getElementById('chartJurusan'), {
             legend: { display: false },
             tooltip: {
                 callbacks: {
-                    title: (items) => @json($jurusanFull)[items[0].dataIndex],
+                    title: (items) => jurusanFull[items[0].dataIndex] ?? items[0].label,
                 }
             }
         },
@@ -199,21 +230,21 @@ new Chart(document.getElementById('chartJurusan'), {
 });
 
 // ── 2. Bar Chart Angkatan ──
-new Chart(document.getElementById('chartAngkatan'), {
+const chartAngkatan = new Chart(document.getElementById('chartAngkatan'), {
     type: 'bar',
     data: {
-        labels: @json($angkatanLabels),
+        labels: @json($chartAngkatan['labels']),
         datasets: [
             {
                 label: 'Alumni Lulus',
-                data: @json($angkatanAlumni),
+                data: @json($chartAngkatan['alumni']),
                 backgroundColor: '#8B5CF6',
                 borderRadius: 6,
                 borderSkipped: false,
             },
             {
                 label: 'Siswa Aktif',
-                data: @json($angkatanSiswa),
+                data: @json($chartAngkatan['siswa']),
                 backgroundColor: '#E2E8F0',
                 borderRadius: 6,
                 borderSkipped: false,
@@ -232,13 +263,13 @@ new Chart(document.getElementById('chartAngkatan'), {
 });
 
 // ── 3. Doughnut Status Alumni ──
-new Chart(document.getElementById('chartStatus'), {
+const chartStatus = new Chart(document.getElementById('chartStatus'), {
     type: 'doughnut',
     data: {
-        labels: @json($statusLabels),
+        labels: @json($chartStatus['labels']),
         datasets: [{
-            data: @json($statusCounts),
-            backgroundColor: ['#10B981','#2563EB','#F59E0B','#94A3B8'],
+            data: @json($chartStatus['counts']),
+            backgroundColor: ST_COLORS,
             borderWidth: 2,
             borderColor: '#ffffff',
             hoverOffset: 6,
@@ -255,13 +286,13 @@ new Chart(document.getElementById('chartStatus'), {
 });
 
 // ── 4. Doughnut Kelulusan ──
-new Chart(document.getElementById('chartKelulusan'), {
+const chartKelulusan = new Chart(document.getElementById('chartKelulusan'), {
     type: 'doughnut',
     data: {
-        labels: @json($kelulusanLabels),
+        labels: @json($chartKelulusan['labels']),
         datasets: [{
-            data: @json($kelulusanCounts),
-            backgroundColor: ['#10B981','#2563EB','#E2E8F0'],
+            data: @json($chartKelulusan['counts']),
+            backgroundColor: KEL_COLORS,
             borderWidth: 2,
             borderColor: '#ffffff',
             hoverOffset: 6,
@@ -276,13 +307,133 @@ new Chart(document.getElementById('chartKelulusan'), {
         }
     }
 });
+
+// ── Legend dinamis (ikut berubah saat filter diganti) ──
+function renderLegend(elId, detail, colors) {
+    const el = document.getElementById(elId);
+    el.innerHTML = detail.map((d, i) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+            <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:#64748B;min-width:0">
+                <div style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:${colors[i % colors.length]}"></div>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(d.name)}</span>
+            </div>
+            <span style="font-size:10px;font-weight:700;color:#0F172A;flex-shrink:0">${Number(d.count).toLocaleString('id-ID')}</span>
+        </div>`).join('');
+}
+
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+function toggleEmpty(elId, isEmpty) {
+    document.getElementById(elId).hidden = !isEmpty;
+}
+
+// ── Render awal ──
+renderLegend('legendStatus',    @json($chartStatus['detail']),    ST_COLORS);
+renderLegend('legendKelulusan', @json($chartKelulusan['detail']), KEL_COLORS);
+toggleEmpty('emptyJurusan',   sum(@json($chartJurusan['aktif'])) + sum(@json($chartJurusan['lulus'])) === 0);
+toggleEmpty('emptyAngkatan',  sum(@json($chartAngkatan['alumni'])) + sum(@json($chartAngkatan['siswa'])) === 0);
+toggleEmpty('emptyStatus',    sum(@json($chartStatus['counts'])) === 0);
+toggleEmpty('emptyKelulusan', sum(@json($chartKelulusan['counts'])) === 0);
+
+// ── Handler filter per diagram ──
+const RENDER = {
+    jurusan(d) {
+        jurusanFull = d.fullLabels;
+        chartJurusan.data.labels            = d.labels;
+        chartJurusan.data.datasets[0].data  = d.aktif;
+        chartJurusan.data.datasets[1].data  = d.lulus;
+        chartJurusan.update();
+        toggleEmpty('emptyJurusan', sum(d.aktif) + sum(d.lulus) === 0);
+    },
+    angkatan(d) {
+        chartAngkatan.data.labels           = d.labels;
+        chartAngkatan.data.datasets[0].data = d.alumni;
+        chartAngkatan.data.datasets[1].data = d.siswa;
+        chartAngkatan.update();
+        toggleEmpty('emptyAngkatan', sum(d.alumni) + sum(d.siswa) === 0);
+    },
+    status(d) {
+        chartStatus.data.labels           = d.labels;
+        chartStatus.data.datasets[0].data = d.counts;
+        chartStatus.update();
+        renderLegend('legendStatus', d.detail, ST_COLORS);
+        toggleEmpty('emptyStatus', sum(d.counts) === 0);
+    },
+    kelulusan(d) {
+        chartKelulusan.data.labels           = d.labels;
+        chartKelulusan.data.datasets[0].data = d.counts;
+        chartKelulusan.update();
+        renderLegend('legendKelulusan', d.detail, KEL_COLORS);
+        toggleEmpty('emptyKelulusan', sum(d.counts) === 0);
+    },
+};
+
+// Simpan nilai filter tiap diagram, supaya nanti gampang ditambah dropdown kedua.
+const state = { jurusan: {}, angkatan: {}, status: {}, kelulusan: {} };
+
+document.querySelectorAll('.chart-filter').forEach(sel => {
+    sel.addEventListener('change', async () => {
+        const chart = sel.dataset.chart;
+        state[chart][sel.dataset.param] = sel.value;
+
+        const qs = new URLSearchParams({ chart, ...state[chart] });
+        sel.disabled = true;
+
+        try {
+            const res = await fetch(`${CHART_URL}?${qs.toString()}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            RENDER[chart](await res.json());
+        } catch (e) {
+            console.error('Gagal memuat data diagram:', e);
+        } finally {
+            sel.disabled = false;
+        }
+    });
+});
 </script>
 
 <style>
+.chart-filter {
+    font-size: 10px;
+    font-weight: 600;
+    color: #475569;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 7px;
+    padding: 4px 6px;
+    cursor: pointer;
+    max-width: 118px;
+    flex-shrink: 0;
+    outline: none;
+    transition: border-color .15s, background .15s;
+}
+.chart-filter:hover  { border-color: #CBD5E1; background: #fff; }
+.chart-filter:focus  { border-color: #2563EB; background: #fff; }
+.chart-filter:disabled { opacity: .55; cursor: wait; }
+
+.chart-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: #CBD5E1;
+    pointer-events: none;
+}
+/* Atribut hidden harus menang atas display:flex di atas */
+.chart-empty[hidden] { display: none; }
+
 @media (max-width: 768px) {
     .grid-stat-cards { grid-template-columns: repeat(2, 1fr) !important; }
     .grid-2col       { grid-template-columns: 1fr !important; }
     .grid-4col       { grid-template-columns: repeat(2, 1fr) !important; }
+    .chart-filter    { max-width: 104px; }
 }
 @media (max-width: 480px) {
     .grid-stat-cards { grid-template-columns: repeat(2, 1fr) !important; }

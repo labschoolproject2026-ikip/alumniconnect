@@ -155,6 +155,7 @@ Route::middleware(['auth','role:teacher'])->prefix('teacher')->name('teacher.')-
 Route::middleware(['auth','role:admin'])->prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/dashboard', [\App\Http\Controllers\Admin\DashboardController::class,'index'])->name('dashboard');
+    Route::get('/dashboard/chart', [\App\Http\Controllers\Admin\DashboardController::class,'chartData'])->name('dashboard.chart');
 
     // User management — resource kecuali create/show/edit,
     // LALU tambah 2 route baru (bulk-action HARUS sebelum /{user}/graduate)
