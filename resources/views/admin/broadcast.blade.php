@@ -4,10 +4,14 @@
 
 <style>
 @media (max-width: 767px) {
-    .bc-grid, .bc-outer { grid-template-columns: 1fr !important; }
-    #bcResults { max-height: 45vh; }
-    .bc-pick { gap: 8px; padding: 7px 8px; }
-    .bc-tag { max-width: 38%; }
+    .bc-outer { display: flex !important; flex-direction: column !important; gap: 14px !important; max-width: 100% !important; width: 100% !important; overflow-x: hidden !important; }
+    .bc-outer > div { min-width: 0 !important; max-width: 100% !important; width: 100% !important; }
+    .bc-grid { display: grid !important; grid-template-columns: 1fr !important; gap: 8px !important; }
+    .card { max-width: 100% !important; width: 100% !important; box-sizing: border-box !important; overflow-x: hidden !important; }
+    #bcResults { max-height: 45vh; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow-x: hidden !important; }
+    .bc-pick { gap: 8px; padding: 7px 8px; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+    .bc-pick-main { min-width: 0 !important; flex: 1 1 0 !important; overflow: hidden !important; }
+    .bc-tag { max-width: 35% !important; }
 }
 .bc-mode-btn { flex:1; min-width:0; padding:9px 12px; border-radius:10px; border:1.5px solid #E2E8F0; background:#fff; cursor:pointer; font-family:inherit; font-size:12px; font-weight:700; color:#64748B; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; }
 .bc-mode-btn.on { border-color:#0F2744; background:#0F2744; color:#fff; }
@@ -34,7 +38,7 @@
     <div style="font-size:12px;color:#94A3B8">Kirim pesan ke alumni, siswa aktif, guru, atau admin melalui email dan notifikasi di website.</div>
 </div>
 
-<div class="bc-outer" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+<div class="bc-outer" style="display:grid;gap:14px;max-width:100%;overflow-x:hidden">
 
     {{-- KOMPOSISI --}}
     <div>
