@@ -11,6 +11,8 @@
     $hasQuestions = $q->questions->count() > 0;
     $qAnswered = $hasQuestions
         && collect($q->questions)->every(fn($qs) => in_array($qs->id, $answeredQuestionIds));
+    // Sebagian sudah dijawab, lalu guru menambah pertanyaan baru
+    $adaBaru = ! $qAnswered && $q->questions->whereIn('id', $answeredQuestionIds)->isNotEmpty();
 @endphp
 
 <div class="card" style="margin-bottom:16px;{{ $qAnswered ? 'opacity:.75' : '' }}">
@@ -24,7 +26,7 @@
             </div>
         </div>
         <span class="bdg {{ $qAnswered ? 'bdg-g' : ($hasQuestions ? 'bdg-a' : 'bdg-gr') }}" style="flex-shrink:0;margin-left:12px;padding:5px 12px;font-size:11px">
-            {{ $qAnswered ? '✓ Sudah Diisi' : ($hasQuestions ? '⏳ Belum Diisi' : '• Belum Tersedia') }}
+            {{ $qAnswered ? '✓ Sudah Diisi' : ($hasQuestions ? ($adaBaru ? '⏳ Ada Pertanyaan Baru' : '⏳ Belum Diisi') : '• Belum Tersedia') }}
         </span>
     </div>
 
@@ -66,7 +68,12 @@
                 </div>
 
                 {{-- Input sesuai tipe --}}
-                @if($question->type === 'text')
+                @if(in_array($question->id, $answeredQuestionIds))
+                    <div style="margin-left:36px;padding:10px 14px;background:#F0FDF4;border-radius:10px;font-size:12px;font-weight:700;color:#065F46">
+                        ✓ Sudah dijawab, jawabanmu tersimpan
+                    </div>
+
+                @elseif($question->type === 'text')
                     <div style="padding-left:36px">
                         <textarea class="inp" name="text_{{ $question->id }}" rows="3"
                             style="resize:vertical;font-size:13px"
