@@ -253,13 +253,22 @@ class BroadcastController extends Controller
         // Status keaktifan hanya bermakna untuk siswa/alumni
         if ($this->isStudentScope($this->resolveType($r))) {
             if ($r->status === 'belum_kuesioner') {
-                // Belum mengisi = belum punya submission untuk kuesioner yang dipilih
+                // Belum mengisi = belum pernah mengirim, ATAU masih ada pertanyaan yang belum dijawab
                 $kuesioner = $this->selectedQuestionnaire($r);
                 if (! $kuesioner) {
                     return $q->whereRaw('1 = 0');
                 }
-                $q->whereDoesntHave('questionnaireSubmissions',
-                    fn ($s) => $s->where('questionnaire_id', $kuesioner->id));
+                $q->where(function ($w) use ($kuesioner) {
+                    $w->whereDoesntHave('questionnaireSubmissions',
+                            fn ($s) => $s->where('questionnaire_id', $kuesioner->id))
+                      ->orWhereExists(fn ($s) => $s->selectRaw('1')
+                            ->from('questionnaire_questions as qq')
+                            ->where('qq.questionnaire_id', $kuesioner->id)
+                            ->whereNotExists(fn ($a) => $a->selectRaw('1')
+                                ->from('questionnaire_answers as qa')
+                                ->whereColumn('qa.question_id', 'qq.id')
+                                ->whereColumn('qa.user_id', 'users.id')));
+                });
             } elseif ($r->status === 'profil_belum') {
                 $q->where(function ($w) {
                     $w->whereDoesntHave('profile')
