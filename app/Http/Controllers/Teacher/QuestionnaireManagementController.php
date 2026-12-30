@@ -5,6 +5,7 @@ use App\Models\Questionnaire;
 use App\Models\QuestionnaireQuestion;
 use App\Models\QuestionnaireOption;
 use App\Models\QuestionnaireAnswer;
+use App\Models\QuestionnaireSubmission;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -104,34 +105,41 @@ class QuestionnaireManagementController extends Controller
             ->with(['questions.options','questions.answers.user'])
             ->firstOrFail();
 
-        $responderIds = QuestionnaireAnswer::whereIn(
-            'question_id', $q->questions->pluck('id')
-        )->distinct('user_id')->pluck('user_id');
+        $responderIds = QuestionnaireSubmission::where('questionnaire_id', $q->id)->pluck('user_id');
 
         $responders = User::with('profile','class.jurusan')
             ->whereIn('id', $responderIds)->get();
 
+        // Tingkat respons = alumni sasaran yang sudah mengisi / seluruh alumni sasaran
+        $sasaran       = User::where('role', 'student')->where('student_status', 'graduated');
+        $targetCount   = (clone $sasaran)->count();
+        $respondedCount = (clone $sasaran)->whereIn('id', $responderIds)->count();
+        $responseRate  = $targetCount > 0 ? round($respondedCount / $targetCount * 100) : 0;
+
         $stats = [];
         foreach ($q->questions as $question) {
-            $totalAnswers = $question->answers->count();
             if ($question->type !== 'text') {
+                // Pembagi = jumlah orang yang menjawab, bukan jumlah pilihan
+                $answers          = $question->answers->whereIn('user_id', $responders->modelKeys());
+                $totalAnswers     = $answers->count();
+                $totalRespondents = $answers->unique('user_id')->count();
                 $optionCounts = [];
                 foreach ($question->options as $opt) {
-                    $count = $question->answers->where('option_id', $opt->id)->count();
+                    $count = $answers->where('option_id', $opt->id)->unique('user_id')->count();
                     $optionCounts[] = [
                         'label'   => $opt->option_text,
                         'count'   => $count,
-                        'percent' => $totalAnswers > 0 ? round($count / $totalAnswers * 100) : 0,
+                        'percent' => $totalRespondents > 0 ? round($count / $totalRespondents * 100) : 0,
                     ];
                 }
-                $stats[$question->id] = ['type'=>'choice','options'=>$optionCounts,'total'=>$totalAnswers];
+                $stats[$question->id] = ['type'=>'choice','options'=>$optionCounts,'total'=>$totalAnswers,'respondents'=>$totalRespondents];
             } else {
                 $textAnswers = $question->answers->whereNotNull('answer_text')->pluck('answer_text')->toArray();
                 $stats[$question->id] = ['type'=>'text','answers'=>$textAnswers,'total'=>count($textAnswers)];
             }
         }
 
-        return view('teacher.questionnaire_results', compact('q','responders','stats'));
+        return view('teacher.questionnaire_results', compact('q','responders','stats','targetCount','respondedCount','responseRate'));
     }
 
     public function toggleActive($id)

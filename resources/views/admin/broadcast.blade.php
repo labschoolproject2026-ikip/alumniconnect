@@ -100,7 +100,7 @@
                     </div>
                     <div style="margin-bottom:10px">
                         <label class="lbl">Status Keaktifan</label>
-                        <select class="inp" name="status" id="bcStatus" onchange="refreshCount()">
+                        <select class="inp" name="status" id="bcStatus" onchange="updateKuesionerField(); refreshCount()">
                             <option value="semua">Semua</option>
                             <option value="belum_kuesioner" {{ old('status')=='belum_kuesioner'?'selected':'' }}>Belum mengisi kuesioner</option>
                             <option value="profil_belum" {{ old('status')=='profil_belum'?'selected':'' }}>Profil belum lengkap</option>
@@ -108,6 +108,15 @@
                         <div id="bcStatusNote" style="display:none;font-size:11px;color:#94A3B8;margin-top:4px;font-style:italic">
                             Status keaktifan hanya berlaku untuk alumni dan siswa aktif.
                         </div>
+                    </div>
+                    <div id="bcKuesionerWrap" style="display:none;margin-bottom:10px">
+                        <label class="lbl">Kuesioner</label>
+                        <select class="inp" name="questionnaire_id" id="bcKuesioner" onchange="refreshCount()" disabled>
+                            <option value="">-- Pilih kuesioner --</option>
+                            @foreach($kuesioner as $k)<option value="{{ $k->id }}" {{ old('questionnaire_id')==$k->id?'selected':'' }}>{{ $k->title }}</option>@endforeach
+                        </select>
+                        @error('questionnaire_id')<div style="font-size:11px;color:#EF4444;margin-top:4px">{{ $message }}</div>@enderror
+                        @if($kuesioner->isEmpty())<div style="font-size:11px;color:#EF4444;margin-top:4px">Belum ada kuesioner aktif.</div>@endif
                     </div>
                     <div style="font-size:11px;color:#94A3B8;margin-bottom:14px;font-style:italic" id="bcFilterNote"></div>
                 </div>
@@ -223,6 +232,18 @@ function updateStatusField() {
     document.getElementById('bcFilterNote').textContent = scope
         ? ''
         : 'Filter Jurusan/Angkatan hanya berlaku untuk penerima yang punya kelas.';
+    updateKuesionerField();
+}
+
+function needsKuesioner() {
+    return curMode() !== 'manual' && isStudentScope(curType())
+        && document.getElementById('bcStatus').value === 'belum_kuesioner';
+}
+
+function updateKuesionerField() {
+    var show = needsKuesioner();
+    document.getElementById('bcKuesionerWrap').style.display = show ? 'block' : 'none';
+    document.getElementById('bcKuesioner').disabled = !show;
 }
 
 var lastResults = [];
@@ -318,12 +339,17 @@ function setMode(mode) {
     document.getElementById('bcModeManual').classList.toggle('on', mode === 'manual');
 
     renderChips();
+    updateKuesionerField();
     if (mode === 'manual' && !lastResults.length) { runSearch(); }
     refreshCount();
 }
 
 function refreshCount() {
     var el = document.getElementById('bcCount');
+    if (needsKuesioner() && !document.getElementById('bcKuesioner').value) {
+        el.textContent = 'Pilih kuesioner';
+        return;
+    }
     el.textContent = '…';
 
     var p = new URLSearchParams({
@@ -331,7 +357,8 @@ function refreshCount() {
         role_type:   curType(),
         jurusan_id:  document.getElementById('bcJurusan').value || '',
         angkatan_id: document.getElementById('bcAngkatan').value || '',
-        status:      document.getElementById('bcStatus').disabled ? 'semua' : (document.getElementById('bcStatus').value || 'semua')
+        status:      document.getElementById('bcStatus').disabled ? 'semua' : (document.getElementById('bcStatus').value || 'semua'),
+        questionnaire_id: document.getElementById('bcKuesioner').value || ''
     });
 
     if (curMode() === 'manual') {
@@ -352,6 +379,11 @@ function confirmSend() {
     }
     if (curMode() === 'manual' && !Object.keys(picked).length) {
         showConfirm({ type:'info', title:'Belum ada penerima', message:'Pilih minimal satu penerima dulu, atau ganti ke mode Filter Massal.', confirmText:'OK' });
+        return;
+    }
+
+    if (needsKuesioner() && !document.getElementById('bcKuesioner').value) {
+        showConfirm({ type:'info', title:'Pilih kuesioner', message:'Pilih kuesioner yang belum diisi terlebih dahulu.', confirmText:'OK' });
         return;
     }
 

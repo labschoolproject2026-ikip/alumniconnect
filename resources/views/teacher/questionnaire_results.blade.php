@@ -12,10 +12,15 @@
 </div>
 
 {{-- STAT CARDS --}}
-<div style="display:grid;grid-template-columns:repeat(3,1fr)" class="qresult-grid;gap:12px;margin-bottom:20px">
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px" class="qresult-grid">
     <div class="card" style="border-left:3px solid #2563EB">
         <div style="font-size:10px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Total Responden</div>
         <div style="font-size:32px;font-weight:800;color:#0F172A">{{ $responders->count() }}</div>
+    </div>
+    <div class="card" style="border-left:3px solid #8B5CF6">
+        <div style="font-size:10px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Tingkat Respons</div>
+        <div style="font-size:32px;font-weight:800;color:#0F172A">{{ $responseRate }}%</div>
+        <div style="font-size:11px;color:#94A3B8;margin-top:4px">{{ $respondedCount }} dari {{ $targetCount }} alumni sasaran</div>
     </div>
     <div class="card" style="border-left:3px solid #10B981">
         <div style="font-size:10px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Total Pertanyaan</div>
@@ -37,7 +42,8 @@
         <div class="card" style="margin-bottom:12px">
             <div style="font-size:13px;font-weight:700;margin-bottom:4px;color:#0F172A">{{ $i+1 }}. {{ $question->question }}</div>
             <div style="font-size:11px;color:#94A3B8;margin-bottom:12px">
-                {{ $stat ? $stat['total'] : 0 }} jawaban ·
+                @if($stat && $stat['type'] === 'choice') {{ $stat['respondents'] }} responden, {{ $stat['total'] }} pilihan ·
+                @else {{ $stat ? $stat['total'] : 0 }} jawaban · @endif
                 @if($question->type==='single_choice') Pilihan tunggal
                 @elseif($question->type==='multiple_choice') Pilihan ganda
                 @else Essay @endif

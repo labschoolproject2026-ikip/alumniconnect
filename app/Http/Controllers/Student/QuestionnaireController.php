@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Models\Questionnaire;
 use App\Models\QuestionnaireAnswer;
+use App\Models\QuestionnaireSubmission;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class QuestionnaireController extends Controller
 {
@@ -73,39 +75,59 @@ class QuestionnaireController extends Controller
             }
         }
 
-        // 3) Simpan jawaban sesuai tipe pertanyaan
-        foreach ($pending as $question) {
-            $validIds = $question->options->pluck('id')->all();
+        // 3) Simpan jawaban + submission dalam satu transaksi (gagal satu, batal semua)
+        $tersimpan = DB::transaction(function () use ($q, $r, $user) {
+            // Kunci baris user supaya klik "Kirim" dua kali tidak membuat jawaban ganda
+            User::whereKey($user->id)->lockForUpdate()->first();
 
-            if ($question->type === 'text') {
-                // Esai - satu record tanpa option_id
-                QuestionnaireAnswer::create([
-                    'user_id'     => $user->id,
-                    'question_id' => $question->id,
-                    'option_id'   => null,
-                    'answer_text' => trim($r->input("text_{$question->id}")),
-                ]);
-            } else {
-                // Pilihan tunggal: satu record; pilihan ganda: satu record per opsi
-                $pilihan = array_map('intval', array_filter((array) $r->input("q_{$question->id}", [])));
-                $pilihan = array_values(array_intersect($pilihan, $validIds));
-                if ($question->type === 'single_choice') {
-                    $pilihan = array_slice($pilihan, 0, 1);
-                }
-                foreach ($pilihan as $optId) {
+            $answeredIds = QuestionnaireAnswer::where('user_id', $user->id)
+                ->whereIn('question_id', $q->questions->pluck('id'))
+                ->pluck('question_id')->unique()->all();
+            $pending = $q->questions->reject(fn ($qs) => in_array($qs->id, $answeredIds));
+
+            if ($pending->isEmpty()) {
+                return false;
+            }
+
+            foreach ($pending as $question) {
+                $validIds = $question->options->pluck('id')->all();
+
+                if ($question->type === 'text') {
+                    // Esai - satu record tanpa option_id
                     QuestionnaireAnswer::create([
                         'user_id'     => $user->id,
                         'question_id' => $question->id,
-                        'option_id'   => $optId,
-                        'answer_text' => null,
+                        'option_id'   => null,
+                        'answer_text' => trim($r->input("text_{$question->id}")),
                     ]);
+                } else {
+                    // Pilihan tunggal: satu record; pilihan ganda: satu record per opsi
+                    $pilihan = array_map('intval', array_filter((array) $r->input("q_{$question->id}", [])));
+                    $pilihan = array_values(array_intersect($pilihan, $validIds));
+                    if ($question->type === 'single_choice') {
+                        $pilihan = array_slice($pilihan, 0, 1);
+                    }
+                    foreach ($pilihan as $optId) {
+                        QuestionnaireAnswer::create([
+                            'user_id'     => $user->id,
+                            'question_id' => $question->id,
+                            'option_id'   => $optId,
+                            'answer_text' => null,
+                        ]);
+                    }
                 }
             }
-        }
 
-        // 4) Tandai bahwa alumni sudah mengisi kuesioner (dipakai filter broadcast)
-        if (! $user->has_filled_questionnaire) {
-            $user->forceFill(['has_filled_questionnaire' => true])->save();
+            QuestionnaireSubmission::firstOrCreate(
+                ['user_id' => $user->id, 'questionnaire_id' => $q->id],
+                ['submitted_at' => now()]
+            );
+
+            return true;
+        });
+
+        if (! $tersimpan) {
+            return back()->with('error', 'Kamu sudah mengisi kuesioner ini.');
         }
 
         // Notifikasi ke guru pembuat kuesioner

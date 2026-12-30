@@ -8,9 +8,11 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Models\Jurusan;
 use App\Models\Angkatan;
+use App\Models\Questionnaire;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class BroadcastController extends Controller
 {
@@ -38,6 +40,7 @@ class BroadcastController extends Controller
         $jurusan    = Jurusan::orderBy('name')->get();
         $angkatan   = Angkatan::orderByDesc('tahun')->get();
         $tipe       = self::TIPE;
+        $kuesioner  = $this->activeQuestionnaires()->orderBy('title')->get(['id', 'title']);
         $broadcasts = Broadcast::with('sender')->withCount([
             'recipients as sent_count' => fn ($q) => $q->where('status', 'sent'),
         ])->latest()->take(15)->get();
@@ -60,7 +63,7 @@ class BroadcastController extends Controller
             }
         }
 
-        return view('admin.broadcast', compact('jurusan', 'angkatan', 'broadcasts', 'tipe', 'oldPicked'));
+        return view('admin.broadcast', compact('jurusan', 'angkatan', 'broadcasts', 'tipe', 'oldPicked', 'kuesioner'));
     }
 
     // AJAX: jumlah penerima sesuai filter/pilihan (tanpa mengirim apa pun)
@@ -107,7 +110,15 @@ class BroadcastController extends Controller
             'status'     => 'nullable|in:semua,belum_kuesioner,profil_belum',
             'user_ids'   => 'nullable|array|max:' . self::MAX_MANUAL,
             'user_ids.*' => 'integer|exists:users,id',
+            'questionnaire_id' => [
+                'exclude_unless:status,belum_kuesioner',
+                Rule::excludeIf(fn () => $r->input('mode') === 'manual' || ! $this->isStudentScope($this->resolveType($r))),
+                'required',
+                Rule::exists('questionnaires', 'id')->where('is_active', true)->whereNull('archived_at'),
+            ],
         ], [
+            'questionnaire_id.required' => 'Pilih kuesioner terlebih dahulu.',
+            'questionnaire_id.exists'   => 'Kuesioner yang dipilih sudah tidak aktif.',
             'subject.required'  => 'Judul wajib diisi.',
             'message.required'  => 'Isi pesan wajib diisi.',
             'user_ids.max'      => 'Maksimal ' . self::MAX_MANUAL . ' penerima sekali kirim.',
@@ -242,9 +253,13 @@ class BroadcastController extends Controller
         // Status keaktifan hanya bermakna untuk siswa/alumni
         if ($this->isStudentScope($this->resolveType($r))) {
             if ($r->status === 'belum_kuesioner') {
-                // Belum mengisi = penanda masih false DAN belum punya jawaban sama sekali
-                $q->where('has_filled_questionnaire', false)
-                  ->whereDoesntHave('questionnaireAnswers');
+                // Belum mengisi = belum punya submission untuk kuesioner yang dipilih
+                $kuesioner = $this->selectedQuestionnaire($r);
+                if (! $kuesioner) {
+                    return $q->whereRaw('1 = 0');
+                }
+                $q->whereDoesntHave('questionnaireSubmissions',
+                    fn ($s) => $s->where('questionnaire_id', $kuesioner->id));
             } elseif ($r->status === 'profil_belum') {
                 $q->where(function ($w) {
                     $w->whereDoesntHave('profile')
@@ -270,7 +285,7 @@ class BroadcastController extends Controller
         if ($r->filled('angkatan_id')) { $parts[] = 'Angkatan: ' . optional(Angkatan::find($r->angkatan_id))->tahun; }
 
         if ($this->isStudentScope($type)) {
-            if ($r->status === 'belum_kuesioner')      { $parts[] = 'Belum mengisi kuesioner'; }
+            if ($r->status === 'belum_kuesioner')      { $parts[] = 'Belum mengisi kuesioner: ' . $this->selectedQuestionnaire($r)?->title; }
             elseif ($r->status === 'profil_belum')     { $parts[] = 'Profil belum lengkap'; }
         }
 
@@ -288,6 +303,16 @@ class BroadcastController extends Controller
         }
 
         return 'Tidak ada ' . self::TIPE_NOUN[$this->resolveType($r)] . ' yang cocok dengan filter ini.';
+    }
+
+    private function activeQuestionnaires()
+    {
+        return Questionnaire::where('is_active', true)->whereNull('archived_at');
+    }
+
+    private function selectedQuestionnaire(Request $r): ?Questionnaire
+    {
+        return $this->activeQuestionnaires()->find((int) $r->input('questionnaire_id'));
     }
 
     private function resolveType(Request $r): string
