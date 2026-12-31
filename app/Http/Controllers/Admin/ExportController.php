@@ -474,12 +474,14 @@ XML;
                 ];
 
                 foreach ($q->questions as $quest) {
-                    $ans = QuestionnaireAnswer::where('question_id',$quest->id)
-                        ->where('user_id',$user->id)->first();
-                    $row[] = !$ans ? '-'
-                        : ($quest->type === 'text'
-                            ? ($ans->answer_text ?? '-')
-                            : ($ans->option?->option_text ?? '-'));
+                    // Pilihan ganda: gabungkan semua opsi yang dipilih
+                    $ans = QuestionnaireAnswer::with('option')
+                        ->where('question_id', $quest->id)
+                        ->where('user_id', $user->id)->orderBy('option_id')->get();
+                    $isi = $quest->type === 'text'
+                        ? $ans->pluck('answer_text')->filter()->implode(', ')
+                        : $ans->map(fn ($a) => $a->option?->option_text)->filter()->implode(', ');
+                    $row[] = $isi !== '' ? $isi : '-';
                 }
 
                 $rows[] = $row;
